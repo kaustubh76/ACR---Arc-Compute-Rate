@@ -27,28 +27,60 @@ informed rather than panicked.
 
 | drop | saves | lands at | what it costs |
 |---|---|---|---|
-| 1 · World's "parked, not refused" beat (2:30) | ~17s | 3:23 | Fold it into the approval beat as one sentence. The denial still carries the argument. |
-| 2 · the provider-spread beat (0:18) | ~17s | 3:06 | The *why a band* argument becomes assertion. The five-fold spread survives in `SUBMISSION.md`. |
-| 3 · the compile half of the Studio beat (2:12) | ~10s | 2:56 | Keep the drift — drop "seven of eight fields". Say "it compiled a policy our validator accepted" and move on. |
-| 4 · the close down to its first and last sentence | ~8s | 2:48 | Lose the blocked-check explanation; keep "re-derivable from one command". It is in the README and the submission table. |
+| 1 · the tape pan (2:05) | ~10s | 3:30 | The ladder already showed the twelve rungs; the tape only proved they fired for real. The rows stay on the page for anyone who opens it. |
+| 2 · **Runway, in compute** (0:45) | ~15s | 3:15 | The *why a band* argument becomes assertion. The ±33% spread survives in `SUBMISSION.md`. |
+| 3 · the who-touches table down to the `agent` row alone (0:30) | ~8s | 3:07 | Lose the owner-row candour. It is still on the page, just not narrated. |
+| 4 · the compile half of the Studio beat (2:15) | ~6s | 3:01 | Keep the drift. Say "it compiled a policy our validator accepted" and move straight on. |
+| 5 · the fourth ladder preset, "one it never enrolled" | ~8s | 2:53 | Three refusal shapes instead of four. Rung 2 is the least surprising of them. |
 
 **Do not drop, in order of how much they carry:**
 
-1. **The deny clip.** It is a hard rule below, not a preference.
-2. **The Studio drift** (2:12). This is the Arc Studio Continuity track and that
+1. **The deny clip** (3:00). It is a hard rule below, not a preference.
+2. **The three ladder presets** (1:00). This is the only place the product is
+   *driven* rather than described, and it is the cheapest thirty seconds here —
+   no transaction, no risk, three different refusals.
+3. **The Studio drift** (2:15). This is the Arc Studio Continuity track and that
    sentence is the only moment the tool is shown doing something we could not
-   have done ourselves. The policy beat at 2:00 shows Studio's *output*; this
-   shows its *judgement*.
-3. **The USYC beat** (1:40). The newest work, asked for specifically, and the
-   registry read is the one place a refusal gets explained rather than observed.
-4. **The policy beat** (2:00), because the refusal *reason* changing is what
-   proves the policy landed rather than merely deployed.
+   have done ourselves.
+4. **The single-key disclosure** (2:53). Publishing our own audit finding on the
+   product page is the most credible thirty seconds in the cut, and no other
+   submission will have it.
+5. **The USYC three-things** (1:40). The newest work, asked for specifically, and
+   the one place a refusal is *explained* rather than merely observed.
 
 ---
 
 ## Before you start
 
-**Act 1 — the live chain. Run this block, then read your own numbers off it.**
+### The browser, first — Act 1 lives in it
+
+One window, one tab, `https://arc-compute-rate.vercel.app/float`. Everything in
+Act 1 is on that page.
+
+1. **Load it and let it settle before you record.** The masthead says "waking
+   the press · ~35s" on a cold start and you do not want that on camera. Reload
+   once; the second load is instant.
+2. **Confirm the chip beside "One payment" reads `live on chain`** — teal, with a
+   breathing dot. If it reads *"the chain is busy; some figures are missing"*,
+   wait and reload: the page is telling you Arc is rate-limiting this host, and
+   some panels will be blank rather than wrong. Do not narrate over that state.
+3. **Scroll the whole page once, to the bottom.** This warms every panel's read,
+   including the reserve panel and the approvals queue you will visit in Act 2.
+4. **Check the one honest gap.** The payment panel sometimes reads *"the print it
+   named could not be found, so the fair total is unchecked"*. That is the page
+   refusing to verify a receipt whose print it could not fetch. It is correct
+   behaviour and a bad opening shot — reload until a receipt resolves, or pick
+   the 0:12 beat on a paid row that shows `asked … against a fair total of …`.
+5. Default chain is correct; measured at 09:20 with no cookie set, the page came
+   up `live on chain` with the full 108 KB DOM. You do **not** need to touch the
+   mainnet/testnet switch.
+
+Verified at 09:20: 108 KB DOM, every panel present — hero, one-payment scene,
+who-touches table, Runway, the ladder, where-the-float-is, the second sleeve,
+the tape, the two doors. `/float/approve` and `/float/join` both 200, and
+`/api/float/queue` answers `checkpoints: []`.
+
+### The numbers behind it — run this, read your own output
 
 **Do not pin these numbers back into this document.** An earlier draft did, and
 within four hours all three were wrong — the tape spends the treasury while you
@@ -81,11 +113,12 @@ $60.** Record in the morning and there is plenty; record late in the window and
 T2/T5 are refused for the cap, which looks exactly like the product failing and
 is not. The suite now says which it is, but do not find that out on camera.
 
-Open `https://arc-compute-rate.vercel.app/float` and confirm it says `live` with
-a buffer matching the chain. Verified 200 and hydrating at 07:45 — 32 KB of HTML
-becoming a 111 KB DOM, all fifteen assets served.
+The buffer and under-management figures should match what the page's **Where the
+float is** panel shows. If the chain and the page disagree, the page is stale —
+reload it rather than explaining the difference on camera.
 
-**Act 2 — anvil.** Per `RECORDING-WORLD.md`, but with one new hazard:
+**Act 2 — anvil, for the approve-and-deny pair only.** Per `RECORDING-WORLD.md`,
+but with one new hazard:
 
 ```bash
 lsof -nP -iTCP:8546 -sTCP:LISTEN     # CHECK FIRST
@@ -121,52 +154,129 @@ sitting under the approval.
 
 ---
 
-## Act 1 · Arc — the money (0:00 – 2:30, live testnet)
+## Act 1 · Arc — the money (0:00 – 2:40, the live page)
+
+**This act is the UI.** One browser window on
+`https://arc-compute-rate.vercel.app/float`, scrolled top to bottom in the
+page's own order. No terminal in Act 1 at all. The page reads the chain itself,
+so every figure on it is live and every receipt is a link.
+
+Measured in a real browser at 09:20: 108 KB of DOM, the chip reads **live on
+chain**, and every panel below is present. **Load it and let it finish before you
+hit record** — the server-side read wakes on first call and the masthead will say
+"waking the press · ~35s" if you film the cold start.
 
 | t | you do | you say |
 |---|---|---|
-| 0:00 | dashboard, runway panel | "This agent's wallet holds zero dollars. Not a small allowance — **zero**, before and after every payment it causes. It is about to pay a bill anyway. Anyone can park USDC in a yield vault; a treasury only exists if it can *forecast*, and forecasting what an agent will spend needs a live price of compute. We've printed it since September." |
-| 0:18 | the three prints, then llama-3.3's spread | "Nine providers serve this one model between $0.000155 and $0.000783 per thousand tokens. A five-fold disagreement about one product. That's why a fair price has to be a *band*, and why the treasury carries that spread as its margin." |
-| 0:35 | `npm run agents -- --once --park 0.5`, then click the **four steps** on the paid row | "The price is read, the exact shortfall comes out of the Morpho vault, the seller is paid, the receipt is written. One transaction. That USDC was earning yield in the previous block. This walkthrough page was written by Arc Studio." |
-| 1:05 | stay on step 2, read the two numbers aloud | "It pulled fifty-five cents against a dollar-five payment, because fifty cents was already liquid. It pulls the *shortfall*, not the payment — that's the difference between just-in-time funding and simply keeping your money elsewhere. Log 28, then log 30. Arc has no transaction tracing, so the **order of the logs is the proof**, and anyone with an ordinary node can check it." |
-| 1:22 | the refused row; open its `Denied` event | "Now the same request at three times the rate. Refused, on chain, in English, with the fair counter-price attached. The benchmark is the bouncer." |
-| 1:40 | scroll to **“The second sleeve, and the two gates in front of it”** | **(see the script below — get this one exactly right)** |
-| 2:00 | edit `policy.config.json` to freeze waster → `npm run policy` → next agent tick | "The treasurer writes a sentence, not Solidity — Arc Studio compiles it to JSON and *our* validator refuses it if it's wrong. One transaction, and the refusal **reason** changes: it was 'quote exceeds ACR fair band', now it's 'agent frozen by policy'. The policy didn't just land — it's what answered." |
-| 2:12 | `float/app/studio.html` — scroll to run 0, then the drift panel | "And here is every Arc Studio run that built this, traced. Same sentence in; it emitted a policy our validator **accepted**, matching the live chain on seven of eight fields. It disagreed on one — whether 'never more than 1%' binds a *human* approver too — and its reading is arguably the more faithful one. Then this: asked only which agent is frozen, it volunteered that our committed policy file says a twenty-five dollar cap where the chain says sixty. **It found a drift in our own repository that we hadn't.** Real trace ids, and the run changed no files." |
+| 0:00 | the hero — **"The agent holds no money"** | "That headline is the whole product. This agent's wallet holds zero dollars — not a small allowance, **zero**, before and after every payment it causes. Give an agent a wallet and its worst case is the balance. Give it a limit and its worst case is the limit. Neither one asks whether the price is fair." |
+| 0:12 | **One payment, and who touches the money** — click **Run this payment** and let the scene move | "Agent: zero. Treasury: two dollars sixty-eight. Earning, in a real Morpho vault: six twenty-six. The treasury checks the asking price against the benchmark, pulls the *exact shortfall* out of the vault, and pays the seller — in one transaction. And read the line underneath: **the pull came before the pay.** Arc has no transaction tracing, so the order of the logs *is* the proof, and any ordinary node can check it." |
+| 0:30 | the **who touches the money** table — stop on the `agent` row, then the last row, `owner` | "Eleven parties, each with what it may do and what *enforces* that. The agent asks, and nothing else: it signs no transfer, it is nobody's payee, and the test that holds that is named in the row. And we did not hide the bottom of the table — the owner wires the roles, sets the policy and can withdraw the float outright. If a judge wants the weakest link here, it is already on our own page." |
+| 0:45 | **Runway, in compute** | "A treasury counted in dollars does not know what it can afford to *do*. Twelve and a half million tokens of llama-3.3, at that model's own on-chain price, give or take thirty-three percent. That spread is exactly why a fair price has to be a band." |
+| 1:00 | **The ladder** — read the chip `costs nothing, signs nothing`, then the three presets in order | **(see below — this is the centrepiece)** |
+| 1:40 | **Where the float is**, then **The second sleeve, and why it is not live** | **(see the USYC script below — get this one exactly right)** |
+| 2:05 | **Every payment, and every refusal** — pan the tape, stop on a rung-**12** row | "Forty rows, read straight off the chain, every one with a transaction hash. Rung ten, 'quote exceeds ACR fair band', two hundred percent over. And rung twelve, 'daily cap exceeded' — that one is not a demo. That is the tape running into its own ceiling while it ran." |
+| 2:15 | `float/app/studio.html` — run 1, then the **run 2** drift panel | "Every Arc Studio run that built this, traced — real run ids, and not one of them changed a file. Give it the treasurer's sentence in English and it compiles a policy our own validator **accepts**, matching the live chain on seven of eight fields. Then this one. We asked two narrow questions — which agent is frozen, and what is the band. It answered both, and then volunteered two things nobody asked for. First, that **a file is not a chain**. Second, that the committed artifact it was reading says a twenty-five dollar daily cap where the live vault says sixty. Neither number is wrong — the chain moved after it compiled. **But nothing in this repository said so until the agent did.**" |
+
+### The ladder, at 1:00 — the centrepiece
+
+This is the best thing on the page and it is **safe**: it asks the vault the same
+question a real payment asks, reads the answer, and signs nothing. You can make
+it refuse on camera as many times as you like, with no transaction and no risk.
+
+Say **"it reads the chain and signs nothing"** out loud. A judge watching a
+slider change a verdict will otherwise assume it is a mock.
+
+The buttons under the sliders, in this order:
+
+1. **"quote it fairly"** — all twelve rungs go ✓ and the payment scene above
+   pays. *"Twelve checks in a fixed order, and the first one to fail answers. The
+   vault would pay this one."*
+2. **"overcharge by three times"** — stops at rung **10**. *"Rung ten: inside the
+   fair band. Three times the print, so it refuses — and the sentence on screen
+   is the vault's own, not this page's."*
+3. **"push it past its own authority"** — stops at rung **11**. *"Rung eleven is
+   the one that is not a refusal. Past its own authority, this payment is
+   **parked** for a human rather than thrown away. That is Act 2."*
+
+Then one more by hand: set **whose money** to **"one it never enrolled"** — it
+stops at rung **2**. *"And a stranger's agent never reaches the price question at
+all."*
+
+The figures beside the rail are live: `ACR fair 1.0500`, `band tops out at
+1.0605`, `its own authority 5.0000`, `left today 37.840`. If the last one is
+small, the tape has been spending — see the cap warning above.
+
+### The Studio beat, at 2:15 — name the right file
+
+**Say "the committed artifact", or name `float/studio/policy.generated.json`.**
+Do **not** say "our policy file". A judge who hears that will open
+`float/policy.config.json` — the hand-written one — find `"dailyCapUsdc": "60"`
+agreeing with the chain, and conclude we invented the drift.
+
+The drift is real and it is in the *generated* artifact, which is tracked:
+
+```bash
+python3 -c "import json;print(json.load(open('float/studio/policy.generated.json'))['agents']['scout'])"
+# {'dailyCapUsdc': '25', 'perRequestUsdc': '5', 'frozen': False}   ← Studio's record of 2026-11-06
+cast call $V 'agentOf(bytes32)' $(cast keccak scout) --rpc-url $R  # ← 60000000 on chain
+```
+
+And keep the page's own honesty, because it is the stronger claim: **neither
+number is wrong.** The artifact records what Studio compiled on 6 November and
+the chain has moved since. The point is not that we had a bug — it is that
+nothing in the repository noticed, and the agent volunteered it unasked, along
+with the caveat that a file is not a chain.
 
 ### The USYC beat, at 1:40 — the wording matters
 
-The panel is headed **"The second sleeve, and the two gates in front of it"**,
-and it labels them on screen: *gate one · Circle's entitlements registry* and
-*gate two · our own policy*. Say "two gates", not three — the screen is counting.
+**The live page counts three things, not two.** It says *"Three things must be
+true before it earns; one is Circle's."* Say **three**. (The static
+`float/app/index.html` says "two gates" — that page is the offline fallback, not
+the one you are showing.)
 
-This is the newest work and the easiest thing on the whole recording to
-overstate. Say it close to this:
+The three, as the page lists them, and who owns each:
+
+| on screen | whose |
+|---|---|
+| the vault's reserve slot holds `0x0000…0000` — "no venue, which is the honest answer" | **ours** |
+| "the fund refuses this treasury · `NotPermissioned`" — and an unrelated address is refused the same way, so this is reading *permission*, not a broken call | **Circle's** |
+| "policy sends it **0%** of every sweep, so nothing would reach it even if the door opened" | **ours** |
+
+Say it close to this:
 
 > "Idle float sits in two tiers. The working tier is a real Morpho Vault V2, and
-> that's the one the just-in-time pull hits. The reserve tier is Circle's own
-> tokenised treasury fund, USYC — and the sleeve in front of it is real, written
-> against the Teller's verified ABI. **The fund behind it today is ours, named
-> `SimUsycTeller` so the explorer says so** — though its *price* is Circle's, read
-> from their own NAV oracle, so what's simulated is the permission and nothing
-> else.
+> that's the one the just-in-time pull hits. The reserve tier was built for
+> Circle's own tokenised treasury fund, USYC — and the page reads that fund
+> rather than asserting it: six decimals, a million three hundred and
+> seventy-eight thousand dollars in it, a teller whose bytecode still matches
+> what we recorded.
 >
-> And we didn't guess at the permission. We asked Circle's entitlements registry:
-> **we hold no roles, and `deposit` wants role zero or role nine.** So the support
-> ticket can name the role instead of asking for access.
+> Three things have to be true before it earns, and only one of them is
+> Circle's. The fund refuses us — `NotPermissioned` — and a stranger's address is
+> refused the same way, so that is a permission answer and not a broken call. The
+> other two are ours: the vault's reserve slot is deliberately the zero address,
+> and the policy routes a hundred percent of every sweep to the working tier, so
+> nothing would reach the reserve even if Circle opened the door tomorrow.
 >
-> Two gates, and only one of them is Circle's. The other is ours: a hundred
-> percent of every sweep is routed to the working tier, so the grant alone would
-> never fund this leg. When the allowlist lands it's one constructor argument —
-> and a policy change we control."
+> And the sleeve itself is real and running — right here, two thousand six
+> hundred bytes of it, holding fifty cents net of the fund's fee against a
+> stand-in whose share price is **Circle's own NAV**, read from their oracle. What
+> is simulated is the permission. Nothing else."
 
-**Do not say** we hold USYC, or that the reserve is live. A staticcall of
-Circle's real Teller reverts `NotPermissioned()`, acceptance check T15 reports
-that on every run, and the production vault's reserve slot is deliberately
-`address(0)`.
+**Do not say** we hold USYC, or that the reserve is live. The page says
+`this treasury holds 0.00000` and `not wired to this treasury` on screen while
+you talk, so a claim otherwise is contradicted by your own slide.
 
-**The detail worth keeping if a judge leans in**, and say it as a shape rather
-than a number: `maxDeposit` returns a **non-zero** figure for the very address
+**Two lean-ins, if a judge pushes.** Neither belongs in the narration.
+
+*We can name the role, not just the refusal.* We asked Circle's own entitlements
+registry: `getUserRoles(sleeve)` is **`0x0`** and
+`getRolesWithCapability(teller, deposit)` is **`0x201`** — roles **0 or 9**, and
+the capability is not public. So the support ticket can ask for a numbered role
+instead of asking for "access". Acceptance check T15 prints this every run.
+
+*And the obvious eligibility check is a lie* — say it as a shape rather than a
+number: `maxDeposit` returns a **non-zero** figure for the very address
 that cannot deposit. The obvious eligibility check is a lie, and we only know
 because we drove the deposit itself. Do not quote the integer — it read 5,723,443
 once, 3,161,154 an hour later and 3,125,338 after that, because it is per-address
@@ -177,13 +287,34 @@ cast call 0x9fdF14c5B14173D74C08Af27AebFf39240dC105A 'maxDeposit(address)(uint25
   0x64E21e01e7D9Abfd4C32cfaC4F590B24ECf38d16 --rpc-url $R
 ```
 
-## Act 2 · World — the human (2:30 – 3:24, anvil)
+## Act 2 · World — the human (2:40 – 3:27, the live page, then anvil)
+
+Act 2 is also the UI for as long as the UI can carry it. **Stay in the browser
+and follow "The two doors" at the bottom of `/float` to `/float/approve`.** Only
+the approve-and-deny pair drops to a local chain, and the script says why on
+camera rather than cutting silently.
 
 | t | you do | you say |
 |---|---|---|
-| 2:30 | rehearse step 4, parked | "Over the per-request threshold, this request is **not** refused — a checkpoint opens on chain, naming the agent and the exact request hash. And one detail that makes it real: the earlier refusal burned its nonce, so a price move can never make it payable later. The parked one still holds its nonce. That's the one a human can clear." |
-| 2:47 | step 5, approved | "A human authenticates with World ID. The token is validated against nine named checks. Then one single-use signature, and the money moves. The checkpoint is consumed — the same approval cannot be used twice." |
-| 3:04 | **step 6, DENIED** | "Same request, human says no. `CheckpointResolved(denied)` on chain — **and the seller's balance does not move.** The refusal is evidence, not silence." |
+| 2:40 | click through to **`/float/approve` — The World gate** | "A payment an agent cannot make on its own is not refused. It is parked, on chain, until a verified person says yes — and that yes is good for one payment only. The top panel is a live request our server made to World's own issuer when this page loaded: answered in **fifty milliseconds**. It advertises orb; we require orb; and the claims parameter is supported, so we can *demand* that assurance level rather than hope for it. And look what the panel says about itself: this is not evidence that any person has approved anything. That is a different claim and it has its own panel." |
+| 2:53 | **The gate, on chain** — four values, then scroll to **"what moves on a single key, with no person in the path"** | "These four come off the vault, not our server, so this panel answers even when we are down. The binding is set; there is a named approver. And then the part most submissions would not publish. The human gate covers payments and policy. It does **not** cover the yield moves — `rebalance` runs on the keeper key alone, and `openCheckpoint` does not even take a sleeve kind, so a yield move cannot be parked for a human *even in principle*. That is our own audit's finding M5, accepted rather than repaired, printed on the product page." |
+| 3:05 | anvil: `make rehearse-float`, steps 5 and **6** | "Approving for real needs a live World ID session and the approver's key, so the pair runs on a local chain where I hold both. Step five: one single-use signature, bound to this exact request hash and inside its window — the money moves, and the checkpoint is consumed so the same approval cannot be used twice. Step six, same request, the human says **no**: `CheckpointResolved(denied)` on chain — **and the seller's balance does not move.** The refusal is evidence, not silence." |
+
+**If the live queue is empty, say so and move on.** It almost certainly will be:
+`/api/float/queue` answered `checkpoints: []` at 09:25. That is the honest state
+and the page distinguishes it from a failure on purpose — *"an empty queue and an
+unreachable press look the same on a screen and mean opposite things."* Point at
+that sentence instead of apologising for the empty list; it is a better beat than
+a queue with something in it.
+
+**To put a real one in the queue** — optional, and only if you have time before
+recording, not during: `npm run agents -- --once --park 0.5` parks a live
+checkpoint on testnet and it will appear on this page.
+
+**The nonce detail, if a judge leans in:** the refused request burned its nonce,
+so a later price move can never make it payable. The *parked* one keeps its
+nonce — that is the one a human can clear. `D_PER_REQUEST` is the single
+refusal code exempted from the nonce burn, and there is a test named for it.
 
 **The sentence to get right**, because it is the whole argument and the easiest
 thing to overstate:
@@ -197,11 +328,11 @@ executor can resolve an open checkpoint, including writing EXPIRED over a
 signature a human already gave. It is disclosed in the submission; if a judge
 asks, say so plainly and say it is unrepaired.
 
-## Close (3:24 – 3:40)
+## Close (3:27 – 3:40)
 
 | t | you do | you say |
 |---|---|---|
-| 3:24 | `npm run verify` scrolling, then the continuity table | "Fifteen checks against a live chain, re-derivable from one command — and each prints what it *observed*, not a tick. Fourteen pass. One says it cannot ask from here, and names what it would need: registering a guest agent takes the registrar's key, and that key is deliberately not on this laptop. ETHOnline we built the price of compute. This weekend, the price runs the money." |
+| 3:27 | `npm run verify` scrolling, then the continuity table | "Fifteen checks against a live chain, re-derivable from one command — and each prints what it *observed*, not a tick. Fourteen pass. One says it cannot ask from here, and names what it would need: registering a guest agent takes the registrar's key, and that key is deliberately not on this laptop. ETHOnline we built the price of compute. This weekend, the price runs the money." |
 
 **Expect a `BLOCK` and do not flinch at it.** The suite prints **14 passed, 1
 blocked** and exits **0**. The blocked check is T10, guest registration. The
@@ -221,13 +352,19 @@ deployer reverting `not registrar`. Read-only, no key needed.
 A judge may ask for any of these on their own:
 
 1. **The denial**, with the seller's balance visible before and after.
-2. **The just-in-time pull**, with both log indices on screen.
-3. **The 3× refusal** with its `Denied` event and fair counter-price.
-4. **The yield panel** showing two gates with ownership attributed.
-5. **The Studio drift**, from `studio.html`: the trace, the $25 in the artifact,
+2. **The ladder, driven**: the three presets in sequence, so one clip shows a
+   pass, a band refusal and a parked escalation with the chip `costs nothing,
+   signs nothing` in frame the whole time.
+3. **The just-in-time pull** — "the pull came before the pay" on the payment
+   panel, and `walk.html` if a judge wants both log indices on screen.
+4. **The second-sleeve panel**, three things with ownership attributed, with
+   `NotPermissioned` and the `0x0000…0000` reserve slot both visible.
+5. **The single-key disclosure** on `/float/approve`: our own audit finding,
+   published, with `openCheckpoint` taking no sleeve kind.
+6. **The Studio drift**, from `studio.html`: the trace, the $25 in the artifact,
    the $60 on chain. Thirty seconds, stands entirely alone, and it is the clip
    to lead with if a judge asks what Arc Studio actually did.
-6. The expiry and the wrong-human refusal, from `make rehearse-float` steps 7
+7. The expiry and the wrong-human refusal, from `make rehearse-float` steps 7
    and 8 — not in this cut, but the strongest answers to "what if the approver
    is compromised".
 
@@ -235,6 +372,11 @@ A judge may ask for any of these on their own:
 
 | it breaks | you do |
 |---|---|
+| a panel goes blank, or the chip flips to **"the chain is busy"** | that is the page refusing to show a part-read as live. Say that out loud — "it is telling me the chain is rate-limiting us, so it will not pretend" — and keep scrolling. It retries by itself. |
+| the ladder's rungs all go blank | no print was issued for the selected model. Pick another model in **Runway** — the rail is priced against whichever one is chosen there. |
+| **left today** on the ladder is near zero | the tape has eaten the cap. Say so: it is rung 12 doing its job, and the tape below shows it firing. Do not re-record. |
+| the approvals queue is empty | expected, and the page says empty rather than broken on purpose. Point at that sentence. |
+| the payment panel says the print could not be found | honest, but a weak shot. Reload, or narrate a different paid row. |
 | RPC flaky mid-demo | the dashboard retries every 12s by itself; keep talking, it comes back |
 | a print has gone stale on screen | that is the product working — say so, then `npm run keeper -- --once` |
 | the treasury is empty | `make float-sweep` returns the seller's takings; no faucet needed |
