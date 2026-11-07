@@ -27,9 +27,12 @@ services:
       # this line said `:latest` while the live service ran the 10-09 pin, so
       # pushing `:latest` deployed nothing (2026-10-14). The deploy script now
       # pins the service to the tag it pushes (scripts/render_pin.py); keep
-      # this line in step with it. 2026-10-16-0632 carries the press's own humans
-      # chore (#75); rollback: 2026-10-14-1339.
-      url: docker.io/kaushtubh02/acr-api:2026-10-16-0632
+      # this line in step with it. 2026-11-07-0208 is the FIRST image that
+      # contains the World float gate: every pin before it predated
+      # services/index_api/index_api/floatgate.py, so /float/* returned a bare
+      # 404 and the gate could not run no matter how it was configured.
+      # Rollback: 2026-10-16-0632 (the humans chore, #75).
+      url: docker.io/kaushtubh02/acr-api:2026-11-07-0208
     healthCheckPath: /health
     envVars:
       # --- Arc + the deployed contracts -----------------------------------
