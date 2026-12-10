@@ -39,31 +39,46 @@ ARCHIVE = "services/index_api/index_api/operator_decisions.jsonl"
 FLEET_WALLET = "0xA755f87BD00c90DBFc9DdfD6651e4c3071665b32"
 
 
+def patient(call, *a, **k):
+    """Arc's public RPC answers bursts with -32005 'rate limit exceeded'; back off."""
+    for i in range(8):
+        try:
+            return call(*a, **k)
+        except Exception as exc:  # noqa: BLE001
+            if "rate limit" not in str(exc).lower() and "429" not in str(exc):
+                raise
+            time.sleep(min(30, 2 ** i))
+    return call(*a, **k)
+
+
 def block_at(w3, ts: float) -> int:
-    """The last block with timestamp <= ts."""
-    lo, hi = 0, int(w3.eth.block_number)
+    """The last block with timestamp <= ts (a binary search: ~27 reads)."""
+    lo, hi = 0, int(patient(lambda: w3.eth.block_number))
     while lo < hi:
         mid = (lo + hi + 1) // 2
-        if int(w3.eth.get_block(mid)["timestamp"]) <= ts:
+        if int(patient(w3.eth.get_block, mid)["timestamp"]) <= ts:
             lo = mid
         else:
             hi = mid - 1
+        time.sleep(0.05)
     return lo
 
 
-def spent_near(w3, wallet: str, tx: str, at: float) -> dict | None:
-    """The Spent in ``tx`` on ``wallet``, scanning from ~5 min before ``at``."""
+def spent_between(w3, wallet: str, first_at: float, last_at: float) -> dict[str, dict]:
+    """Every Spent on ``wallet`` from ~5 min before ``first_at`` to ~25 min after
+    ``last_at``, by tx hash. One binary search, then pages of getLogs."""
     from acr_evidence import chain as ch
 
-    start = max(0, block_at(w3, at) - 600)
-    for lo in range(start, start + 27_000, 9_000):
-        logs = w3.eth.get_logs({"address": w3.to_checksum_address(wallet), "fromBlock": lo,
-                                "toBlock": lo + 8_999, "topics": [ch.SPENT_TOPIC]})
+    start = max(0, block_at(w3, first_at) - 600)
+    end = start + 600 + int((last_at - first_at) / 0.5) + 3_000
+    out: dict[str, dict] = {}
+    for lo in range(start, end + 1, 9_000):
+        logs = patient(w3.eth.get_logs, {"address": w3.to_checksum_address(wallet), "fromBlock": lo,
+                                         "toBlock": min(lo + 8_999, end), "topics": [ch.SPENT_TOPIC]})
         for log in logs:
             s = ch.decode_spent(w3, log)
-            if s["tx"] == tx.lower():
-                return s
-    return None
+            out[s["tx"]] = s
+    return out
 
 
 def iso(ts: float) -> str:
@@ -104,11 +119,15 @@ def main() -> int:
               aggregators=TESTNET["aggregators"], chain_id=TESTNET["chain_id"], wallet=wallet.lower())
     spool = str(Path(args.spool).expanduser())
     proven, refused = [], []
+    paid = [r for r in rows if r.get("tx")]
+    if not paid:
+        sys.exit("no archived row carries a tx")
+    found = spent_between(w3, wallet, min(float(r["at"]) for r in paid), max(float(r["at"]) for r in paid))
     for i, r in enumerate(rows):
         tx = r.get("tx")
         if not tx:
             continue
-        spent = spent_near(w3, wallet, tx, float(r["at"]))
+        spent = found.get(tx.lower())
         if spent is None:
             refused.append((i, tx, "no Spent for this tx on the wallet near its time"))
             continue
@@ -134,7 +153,8 @@ def main() -> int:
         if rep.result != "EXACT":
             refused.append((i, tx, f"{rep.result}: {rep.checks[-1].detail}"))
             continue
-        recorded = ch.entry_of(w3, ctx.ledger, ch.decision_subject(wallet, bytes.fromhex(spent["decision_hash"][2:])))
+        recorded = patient(ch.entry_of, w3, ctx.ledger,
+                           ch.decision_subject(wallet, bytes.fromhex(spent["decision_hash"][2:])))
         proven.append({"row": i, "preimage_row": j, "tx": tx, "block": spent["block"],
                        "decision_hash": spent["decision_hash"], "to": spent["to"],
                        "usdc": spent["amount"] / 1e6, "approved": spent["owner_approved"],
