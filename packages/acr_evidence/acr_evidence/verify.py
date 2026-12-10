@@ -83,6 +83,10 @@ class Ctx:
     aggregators: list[str]
     chain_id: int
     wallet: str = ""
+    #: Wallets to look a decision up under when ``wallet`` is not given. The
+    #: ledger subject is keccak(2, wallet, decisionHash), so the wallet is part
+    #: of what is proven, never inferred from the bundle.
+    wallets: tuple[str, ...] = ()
 
 
 def sha256_0x(raw: bytes) -> str:
@@ -282,8 +286,11 @@ def check_decision_bundle(rep: Report, ctx: Ctx, raw: bytes, recorded_hash: str,
     except BundleError as exc:
         rep.add("bundle is well-formed", "fail", str(exc))
         return rep.done(BUNDLE_INVALID)
-    if b["schema"] != SCHEMA_DECISION or b["decision_hash"].lower() != decision_hash.lower():
-        rep.add("bundle names this payment", "fail", f"{b.get('schema')} {b.get('decision_hash')}")
+    wallet = str(rep.facts.get("wallet") or ctx.wallet).lower()
+    if (b["schema"] != SCHEMA_DECISION or b["decision_hash"].lower() != decision_hash.lower()
+            or (wallet and str(b.get("wallet", "")).lower() != wallet)):
+        rep.add("bundle names this payment", "fail",
+                f"{b.get('schema')} {b.get('decision_hash')} on {b.get('wallet')}")
         return rep.done(BUNDLE_INVALID)
     rep.add("bundle names this payment", "pass", b["spend_path"] or "spend")
     h = "0x" + decision_hash_of_canonical(b["canonical"]).hex()
@@ -320,12 +327,19 @@ def check_decision_bundle(rep: Report, ctx: Ctx, raw: bytes, recorded_hash: str,
 def verify_decision(ctx: Ctx, decision_hash: str, *, tx: str | None = None,
                     from_block: int | None = None) -> Report:
     dh = bytes.fromhex(decision_hash[2:] if decision_hash.startswith("0x") else decision_hash)
-    subject = ch.decision_subject(ctx.wallet, dh)
-    rep = Report("decision", "0x" + subject.hex())
-    rep.facts.update({"decision_hash": "0x" + dh.hex(), "wallet": ctx.wallet})
-    entry = ch.entry_of(ctx.w3, ctx.ledger, subject)
+    candidates = [ctx.wallet] if ctx.wallet else [w for w in ctx.wallets if w]
+    wallet, subject, entry = (candidates[0] if candidates else ""), b"", None
+    for w in candidates:
+        subject = ch.decision_subject(w, dh)
+        entry = ch.entry_of(ctx.w3, ctx.ledger, subject)
+        if entry is not None:
+            wallet = w
+            break
+    rep = Report("decision", "0x" + subject.hex() if subject else "")
+    rep.facts.update({"decision_hash": "0x" + dh.hex(), "wallet": wallet})
     if entry is None:
-        rep.add("recorded on the ledger", "fail", "no EvidenceLedger entry for this payment")
+        rep.add("recorded on the ledger", "fail",
+                f"no EvidenceLedger entry for this payment on {', '.join(candidates) or 'no wallet'}")
         return rep.done(NOT_RECORDED)
     blob_id = bytes32_to_blob_id(entry["blobId"])
     rep.facts.update({"blob_id": blob_id, "content_hash": entry["contentHash"],
@@ -338,14 +352,21 @@ def verify_decision(ctx: Ctx, decision_hash: str, *, tx: str | None = None,
         return rep.done(UNAVAILABLE)
     rep.add("bytes fetched from Walrus", "pass", f"{len(raw)} bytes")
     rep.facts["_raw"] = raw
-    if tx is None:
-        try:
-            tx = json.loads(raw).get("spent", {}).get("tx")
-        except Exception:  # noqa: BLE001
-            tx = None
-    spent = ch.find_spent(ctx.w3, ctx.wallet, "0x" + dh.hex(), tx=tx) if tx else None
+    block = None
+    try:
+        stored = json.loads(raw).get("spent", {}) or {}
+        tx = tx or stored.get("tx")
+        block = stored.get("block")
+    except Exception:  # noqa: BLE001 — a bad bundle is reported by the checks below
+        pass
+    # The stored block is only a hint for WHERE to look: the event found there is
+    # decoded from the chain, and every field is then checked against the record.
+    spent = None
+    if tx or block is not None:
+        spent = ch.find_spent(ctx.w3, wallet, "0x" + dh.hex(), tx=tx,
+                              block=int(block) if block is not None else None)
     if spent is None and from_block is not None:
-        spent = ch.find_spent(ctx.w3, ctx.wallet, "0x" + dh.hex(), from_block=from_block)
+        spent = ch.find_spent(ctx.w3, wallet, "0x" + dh.hex(), from_block=from_block)
     return check_decision_bundle(rep, ctx, raw, entry["contentHash"], "0x" + dh.hex(), spent)
 
 

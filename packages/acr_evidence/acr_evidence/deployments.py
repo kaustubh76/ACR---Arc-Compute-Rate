@@ -12,6 +12,10 @@ TESTNET = {
     "evidence_ledger": "0x6F70B3332Ec98B6b954f55898CfAcD61C1B23433",
     "ledger_deploy_block": 76626264,
     "policy_wallet": "0xa67F188746f479A9d93D112BeeB7aadB90bE834b",
+    # Every PolicyWallet whose payments are recorded: the live one, and the
+    # acr-fleet wallet whose six archived payments were backfilled.
+    "policy_wallets": ["0xa67F188746f479A9d93D112BeeB7aadB90bE834b",
+                       "0xA755f87BD00c90DBFc9DdfD6651e4c3071665b32"],
     "morse_network": "testnet",
     "morse_publication": "acr-proof-of-print",
     "morse_publication_id": "0x6d80b60d5479eba4d8694052f4e8a0677b49479b92dd89c597612ad490d5c813",

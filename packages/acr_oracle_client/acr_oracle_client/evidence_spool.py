@@ -73,6 +73,7 @@ def write_decision_intent(
     category: str,
     to: str,
     amount_units: int,
+    provenance: str | None = None,
 ) -> str | None:
     """Record that a payment under ``decision_hash`` is about to be sent.
 
@@ -99,6 +100,8 @@ def write_decision_intent(
             "amount_units": int(amount_units),
             "at_wall": time.time(),
         }
+        if provenance:
+            intent["provenance"] = str(provenance)
         atomic_write(d / "intent.json", json.dumps(intent, sort_keys=True).encode())
         return iid
     except Exception as exc:  # noqa: BLE001 — never block a cleared payment
@@ -106,7 +109,8 @@ def write_decision_intent(
         return None
 
 
-def note_sent(spool_dir: str, item: str | None, *, tx: str | None = None, error: str | None = None) -> None:
+def note_sent(spool_dir: str, item: str | None, *, tx: str | None = None, error: str | None = None,
+              block: int | None = None) -> None:
     """Note how the send went: a tx hash, or the error the send raised.
 
     An error here does NOT mean the payment failed: a receipt timeout raises
@@ -116,6 +120,8 @@ def note_sent(spool_dir: str, item: str | None, *, tx: str | None = None, error:
         return
     try:
         body = {"tx": tx, "error": (error or None) and str(error)[:300], "at_wall": time.time()}
+        if block is not None:
+            body["block"] = int(block)  # where to find the Spent when the receipt is gone
         atomic_write(_items(spool_dir) / item / "sent.json", json.dumps(body, sort_keys=True).encode())
     except Exception as exc:  # noqa: BLE001
         log.warning("evidence spool: send not noted (%s)", exc)

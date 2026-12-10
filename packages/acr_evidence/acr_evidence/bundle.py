@@ -208,8 +208,12 @@ def build_print_bundle(
 
 
 def build_decision_bundle(intent: dict, spent: dict, *, chain_id: int) -> bytes:
-    """Canonical bytes for one payment: the hashed string, and the ``Spent``."""
-    return canonical_bytes({
+    """Canonical bytes for one payment: the hashed string, and the ``Spent``.
+
+    ``provenance`` (when the intent has one) says where the record came from,
+    e.g. a backfill from the committed archive. It sits beside ``canonical``,
+    never inside it, so it cannot change what the decisionHash commits to."""
+    body = {
         "schema": SCHEMA_DECISION,
         "chain_id": int(chain_id),
         "wallet": str(intent["wallet"]).lower(),
@@ -217,7 +221,10 @@ def build_decision_bundle(intent: dict, spent: dict, *, chain_id: int) -> bytes:
         "canonical": intent["canonical"],
         "spend_path": intent.get("spend_path", ""),
         "spent": spent,
-    })
+    }
+    if intent.get("provenance"):
+        body["provenance"] = str(intent["provenance"])
+    return canonical_bytes(body)
 
 
 def parse_bundle(raw: bytes) -> dict:

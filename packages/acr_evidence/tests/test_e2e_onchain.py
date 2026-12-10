@@ -241,7 +241,7 @@ def test_a_ledger_record_cannot_be_repointed(env, recorded):
         fn.call({"from": acct.address})
 
 
-def test_a_payment_and_its_reason_round_trip(env, recorded):
+def test_a_payment_and_its_reason_round_trip(env, recorded, monkeypatch):
     """A real PolicyWallet spend through PolicyClient with the spool on: the
     decision record is spooled before the send, stored, recorded, and verifies;
     an edited reason is caught as a preimage mismatch."""
@@ -284,3 +284,27 @@ def test_a_payment_and_its_reason_round_trip(env, recorded):
     assert rep.result == "EXACT", [c.__dict__ for c in rep.checks]
     what, want, trep = tamper_decision(ctx, rep.facts["_raw"], dh, rep.facts["spent"])
     assert trep.result == want == "PREIMAGE_MISMATCH"
+
+    # Arc testnet's public RPC stopped serving receipts for payments a couple of
+    # months old (eth_getLogs still had them). With the receipt gone, the block
+    # stored in the bundle must still find the Spent, and with the wallet only
+    # in the known-wallets list (no --wallet), the ledger subject must still bind it.
+    from web3.exceptions import TransactionNotFound
+
+    def pruned(*_a, **_k):
+        raise TransactionNotFound("pruned by the RPC")
+
+    monkeypatch.setattr(env["w3"].eth, "get_transaction_receipt", pruned)
+    from acr_evidence import chain as ch
+
+    block = rep.facts["spent"]["block"]
+    assert ch.find_spent(env["w3"], wallet.address, dh, tx=txh) is None
+    hit = ch.find_spent(env["w3"], wallet.address, dh, tx=txh, block=block)
+    assert hit is not None and hit["tx"] == txh.lower()
+    from dataclasses import replace
+
+    listed = replace(_ctx(env), wallets=("0x" + "11" * 20, wallet.address))
+    rep2 = verify_decision(listed, dh)
+    assert rep2.result == "EXACT", [c.__dict__ for c in rep2.checks]
+    assert rep2.facts["wallet"] == wallet.address
+    assert verify_decision(replace(_ctx(env), wallets=("0x" + "11" * 20,)), dh).result == "NOT_RECORDED"

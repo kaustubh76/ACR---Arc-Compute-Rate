@@ -56,7 +56,8 @@ RECORD_RESEND_AFTER_S = 600
 
 class ChainPort:  # pragma: no cover - interface
     def find_print_payload(self, oracle: str, index_id: str, ts: int) -> dict | None: ...
-    def find_spent(self, wallet: str, decision_hash: str, tx: str | None, at_wall: float) -> dict | None: ...
+    def find_spent(self, wallet: str, decision_hash: str, tx: str | None, at_wall: float,
+                   block: int | None = None) -> dict | None: ...
     def entry(self, subject: bytes) -> dict | None: ...
     def send_record(self, kind: int, subjects: list[bytes], content_hash: bytes, blob_id: bytes,
                     morse_ref: str) -> str: ...
@@ -180,7 +181,7 @@ def step_confirm(deps: Deps, d: Path, intent: dict) -> str:
     # decision
     sent = _read(d, "sent.json") or {}
     spent = deps.chain.find_spent(intent["wallet"], intent["decision_hash"], sent.get("tx"),
-                                  float(intent.get("at_wall", now)))
+                                  float(intent.get("at_wall", now)), block=sent.get("block"))
     if spent is None:
         if now - float(intent.get("at_wall", now)) > NEVER_POSTED_AFTER_S:
             return kill(deps, d, "never-paid", json.dumps(sent))

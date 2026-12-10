@@ -211,19 +211,35 @@ def spent_in_tx(w3, wallet: str, tx_hash: str) -> list[dict]:
 
 
 def find_spent(w3, wallet: str, decision_hash: str, *, tx: str | None = None,
-               from_block: int | None = None, max_blocks: int = 200_000,
-               page: int = 9_000) -> dict | None:
+               block: int | None = None, from_block: int | None = None,
+               max_blocks: int = 200_000, page: int = 9_000) -> dict | None:
     """The ``Spent`` carrying ``decision_hash`` on ``wallet``, or None.
 
-    By transaction when we know it; otherwise a log scan forward from
-    ``from_block`` in pages under Arc's ~15k-block getLogs cap.
+    Three ways in, cheapest first: the transaction's receipt; the logs of the
+    one block it was mined in (``block``); a forward scan from ``from_block``
+    in pages under Arc's ~15k-block getLogs cap.
+
+    The receipt path is allowed to fail. Arc testnet's public RPC stopped
+    answering ``eth_getTransactionReceipt`` for a payment two months old while
+    ``eth_getLogs`` over its block still served the event, so a verifier that
+    trusted the receipt would crash on exactly the old payments it exists to
+    check. A stored bundle records its block, which is what makes this cheap.
     """
     want = decision_hash.lower()
     if tx:
-        for s in spent_in_tx(w3, wallet, tx):
-            if s["decision_hash"] == want:
+        try:
+            for s in spent_in_tx(w3, wallet, tx):
+                if s["decision_hash"] == want:
+                    return s
+        except Exception:  # noqa: BLE001 — not found / pruned / throttled: fall through
+            pass
+    if block is not None:
+        logs = w3.eth.get_logs({"address": to_checksum_address(wallet), "fromBlock": int(block),
+                                "toBlock": int(block), "topics": [SPENT_TOPIC]})
+        for log in logs:
+            s = decode_spent(w3, log)
+            if s["decision_hash"] == want and (not tx or s["tx"] == tx.lower()):
                 return s
-        return None
     if from_block is None:
         return None
     head = int(w3.eth.block_number)

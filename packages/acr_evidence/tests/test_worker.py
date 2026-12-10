@@ -30,7 +30,7 @@ class FakeChain:
     def find_print_payload(self, oracle, iid, ts):
         return self.prints.get((iid, int(ts)))
 
-    def find_spent(self, wallet, dh, tx, at_wall):
+    def find_spent(self, wallet, dh, tx, at_wall, block=None):
         return None
 
     def entry(self, subject):
@@ -302,3 +302,34 @@ def test_morse_goes_through_the_upload_relay_by_default(tmp_path):
                          upload_relay=_relay("auto")).run("entry", "add", "x")
     assert out.split()[:7] == ["--json", "-q", "--yes", "--network", "testnet", "--upload-relay", "auto"]
     assert _relay("none") == "" and _relay("") == ""
+
+
+def test_a_decision_whose_receipt_is_gone_confirms_by_its_block(tmp_path):
+    """Backfilled payments are months old, and the RPC no longer serves their
+    receipts: the worker must use the block noted with the send, and carry the
+    provenance into the bundle without touching the hashed string."""
+    from acr_oracle_client.evidence_spool import note_sent, write_decision_intent
+
+    seen = {}
+
+    class Chain(FakeChain):
+        def find_spent(self, wallet, dh, tx, at_wall, block=None):
+            seen["block"] = block
+            if block is None:
+                return None
+            return {"tx": tx, "block": block, "log_index": 0, "wallet": wallet, "decision_hash": dh,
+                    "to": "0xt", "amount": 1, "category": "0x00", "actor": "0xa",
+                    "owner_approved": False}
+
+    deps, _morse, _chain, _ = make(tmp_path, chain=Chain())
+    item = write_decision_intent(str(tmp_path), decision_hash=b"\x01" * 32, canonical='{"a":1}',
+                                 wallet="0x" + "77" * 20, sender="0x" + "88" * 20,
+                                 spend_path="spend", category="general", to="0x" + "99" * 20,
+                                 amount_units=1, provenance="backfilled from the archive")
+    note_sent(str(tmp_path), item, tx="0xabc", block=123)
+    worker.run_once(deps)
+    assert seen["block"] == 123
+    found = list(tmp_path.glob(f"*/{item}/bundle.json"))
+    b = json.loads(found[0].read_text())
+    assert b["spent"]["block"] == 123 and b["canonical"] == '{"a":1}'
+    assert b["provenance"] == "backfilled from the archive"

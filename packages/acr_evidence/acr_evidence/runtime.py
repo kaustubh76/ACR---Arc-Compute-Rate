@@ -37,11 +37,16 @@ class ArcPort:
         p = ch.find_print(self.w3, oracle, index_id, ts)
         return None if p is None else ch.onchain_payload(index_id, p)
 
-    def find_spent(self, wallet: str, decision_hash: str, tx: str | None, at_wall: float) -> dict | None:
-        if tx:
-            hit = ch.find_spent(self.w3, wallet, decision_hash, tx=tx)
+    def find_spent(self, wallet: str, decision_hash: str, tx: str | None, at_wall: float,
+                   block: int | None = None) -> dict | None:
+        if tx or block is not None:
+            # Receipt first, then the one block it was mined in: an RPC that has
+            # pruned the receipt still serves that block's logs.
+            hit = ch.find_spent(self.w3, wallet, decision_hash, tx=tx, block=block)
             if hit:
                 return hit
+            if block is not None:
+                return None  # we know where it is, and it is not there
         head = int(self.w3.eth.block_number)
         # Arc makes ~2 blocks a second; start a little before the intent was written.
         age_blocks = int(max(0.0, (self.w3.eth.get_block("latest")["timestamp"] - at_wall)) / 0.5)

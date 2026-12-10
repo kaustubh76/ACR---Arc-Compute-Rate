@@ -53,7 +53,8 @@ def ctx_from(args):
     aggs = args.aggregator or TESTNET["aggregators"]
     w3 = ch.connect(args.rpc or TESTNET["rpc"])
     return Ctx(w3=w3, ledger=ledger, oracle=oracle, aggregators=aggs,
-               chain_id=int(w3.eth.chain_id), wallet=args.wallet or TESTNET["policy_wallet"]), TESTNET
+               chain_id=int(w3.eth.chain_id), wallet=args.wallet or "",
+               wallets=tuple(TESTNET.get("policy_wallets") or [TESTNET["policy_wallet"]])), TESTNET
 
 
 def cmd_print(args) -> int:
@@ -105,7 +106,7 @@ def cmd_decision(args) -> int:
 
     ctx, _ = ctx_from(args)
     rep = verify_decision(ctx, args.hash, tx=args.tx)
-    print(f"{B}ACR Proof-of-Payment{X}  decisionHash {args.hash}  wallet {ctx.wallet}")
+    print(f"{B}ACR Proof-of-Payment{X}  decisionHash {args.hash}  wallet {rep.facts.get('wallet')}")
     show(rep)
     f = rep.facts
     if "walrus_url" in f:
@@ -116,7 +117,7 @@ def cmd_decision(args) -> int:
         return rep.exit_code
     if rep.result != "EXACT":
         return 1
-    spent = f.get("spent") or ch.find_spent(ctx.w3, ctx.wallet, args.hash, tx=args.tx)
+    spent = f.get("spent") or ch.find_spent(ctx.w3, f["wallet"], args.hash, tx=args.tx)
     what, want, trep = tamper_decision(ctx, f["_raw"], args.hash, spent)
     show(trep, title=f"TAMPER: {what}  (must be {want})")
     ok = trep.result == want
