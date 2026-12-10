@@ -149,7 +149,9 @@ def main() -> int:
     mode.add_argument("--loop", action="store_true")
     ap.add_argument("--env-file", default="~/.acr-proof/env")
     ap.add_argument("--spool", default=os.environ.get("ACR_EVIDENCE_SPOOL_DIR", "~/.acr-proof/spool"))
-    ap.add_argument("--oracle", default=os.environ.get("ACR_PROOF_ORACLE_ADDRESS", ""))
+    from acr_evidence.deployments import TESTNET
+
+    ap.add_argument("--oracle", default=os.environ.get("ACR_PROOF_ORACLE_ADDRESS") or TESTNET["proof_oracle"])
     ap.add_argument("--rpc", default="https://rpc.testnet.arc.io")
     ap.add_argument("--chain-id", type=int, default=5042002)
     ap.add_argument("--step-s", type=int, default=3600)
