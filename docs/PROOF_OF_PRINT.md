@@ -18,13 +18,22 @@ checkable too.
 
 ```bash
 git clone … && cd …          # this repo, at the submission tag
-uv sync --all-packages
+uv sync --all-packages --python 3.13   # the producer's Python; uv fetches it if missing
+uv run python scripts/verify_walrus.py all                             # EVERYTHING on the ledger
+uv run python scripts/verify_walrus.py all --sample 3                  # 3 random fixings + every payment
 uv run python scripts/verify_walrus.py print --latest                  # ACR-INF, newest print
 uv run python scripts/verify_walrus.py print --latest --index ACR-GPU
 uv run python scripts/verify_walrus.py print --latest --tamper         # four forgeries, each caught
 uv run python scripts/verify_walrus.py coverage                        # N/N prints recorded
-uv run python scripts/verify_walrus.py decision --hash <decisionHash>  # the payment below
+uv run python scripts/verify_walrus.py decision --hash <decisionHash>  # any recorded payment
 ```
+
+`all` walks every subject the `EvidenceLedger` holds, fetches each Walrus blob
+once, and requires each bundle to account for every subject the ledger points
+at it before re-running the checks below on every print and every payment. A
+ledger entry aimed at a genuine bundle that does not name it is
+`BUNDLE_INVALID`, not a pass. It ends with one line, for example
+`prints 30/30 EXACT across 10 fixing(s); payments 7/7 EXACT; oracle coverage 30/30 recorded`.
 
 For a print, the verifier walks one ladder and stops at the first rung that fails:
 
@@ -60,6 +69,41 @@ Exit codes: `0` EXACT · `1` falsified · `2` usage · `3` cannot check now · `
 | Morse publication (Walrus testnet) | `acr-proof-of-print` (`0x6d80b60d5479eba4d8694052f4e8a0677b49479b92dd89c597612ad490d5c813`), blob-mode collections `prints` and `decisions` |
 | One bundle on a Walrus aggregator | [the first fixing, 1796918400](https://aggregator.walrus-testnet.walrus.space/v1/blobs/XPupXD8JFgxCCKueYkmxuuiZSE6yTy44k66W-w1xQs0) (771,812 bytes, `morse:testnet:acr-proof-of-print/prints/0`) |
 | The payment (`Spent` with `decisionHash`) | [`0xe5a47fd9…75bb`](https://explorer.testnet.arc.io/tx/0xe5a47fd99f8204454adcd3158df9f3d5c25c2e6634893648e032d3678e3975bb): 0.04 USDC to `0x1547B0d3C334F264D28B087566B512AB5CD85379`, decisionHash `0xa4f1c9de0407b8af80a5afac8e280413094f2149183e24df9fee965b0ee2406e`; its record is [on Walrus](https://aggregator.walrus-testnet.walrus.space/v1/blobs/TdbOTcI4tvKMVwnJqQeW8OsSMXhpGQOldqDkLS8S6Mc) |
+
+## Payments on record
+
+Seven real `PolicyWallet` payments have their decision records on Walrus, and
+each verifies EXACT: the stored record hashes to the `decisionHash` in the
+payment's `Spent` event, and that event's recipient, amount and category match
+the record.
+
+| Payment | Wallet | USDC | To | How | Morse entry |
+|---|---|---|---|---|---|
+| [`0xe5a47fd9…`](https://explorer.testnet.arc.io/tx/0xe5a47fd99f8204454adcd3158df9f3d5c25c2e6634893648e032d3678e3975bb) | 0xa67F…834b | 0.040000 | 0x1547…5379 (ACR's own press address) | `spend`, Dec 2026 | `decisions/0` |
+| [`0xc72a0399…`](https://explorer.testnet.arc.io/tx/0xc72a03999b58c4a489c36134a91825a3fcc375160e5c87bda71a29da8dc99eff) | 0xA755…5b32 | 0.000200 | 0x8366…5cb0 | `spend`, Oct 2026, backfilled | `decisions/1` |
+| [`0x289e3986…`](https://explorer.testnet.arc.io/tx/0x289e398693d3be3e0ef798d51bd7a93cdf2c007e048930b4cb66c2266d920124) | 0xA755…5b32 | 0.039686 | 0xefe0…DF19 | `spend`, Oct 2026, backfilled | `decisions/2` |
+| [`0xd5c57e8c…`](https://explorer.testnet.arc.io/tx/0xd5c57e8cd29cdddc677fc7fa5633466d97bf26d46a4cf92fccd680896088c461) | 0xA755…5b32 | 0.000200 | 0x8366…5cb0 | `spend`, Oct 2026, backfilled | `decisions/3` |
+| [`0xf547349b…`](https://explorer.testnet.arc.io/tx/0xf547349b4c83398c469c2f1fce9523f50f0f8d4e67e25384a59a68c3f94672e4) | 0xA755…5b32 | 0.000200 | 0x8366…5cb0 | `spend`, Oct 2026, backfilled | `decisions/4` |
+| [`0x8b3e8c8b…`](https://explorer.testnet.arc.io/tx/0x8b3e8c8b2cbac8fe615446515579818cb6dc8e0ebacaf2936799fa298218679a) | 0xA755…5b32 | 0.069463 | 0xEC95…cF9D | `spendApproved` (owner signed), Oct 2026, backfilled | `decisions/5` |
+| [`0x61238e8e…`](https://explorer.testnet.arc.io/tx/0x61238e8e9fc84e6279a7c5fe468f854eda73233cfed8fb719a96be7f8c660a82) | 0xA755…5b32 | 0.044614 | 0x0721…9b23 | `spend`, Oct 2026, backfilled | `decisions/6` |
+
+The six October payments were made by ACR's operator (business `acr-fleet`)
+before Proof-of-Print existed. Their records survived only in the committed
+archive `services/index_api/index_api/operator_decisions.jsonl`, because every
+deploy erased the operator's disk. `scripts/backfill_decisions.py` found each
+payment from the chain alone and refused to store a record unless the
+verifier's own checks said EXACT. Each bundle carries a `provenance` note saying
+so, beside the hashed string and never inside it.
+
+The owner-approved payment shows why records are matched by hash and never by
+position. Its `decisionHash` commits to the escalation the owner approved
+(archive row 15, intent `escalate`), not to row 18, which logged the approval
+and its result. Hashing row 18 gives a different value.
+
+Old payments stay checkable after the RPC forgets them. Arc testnet's public RPC
+no longer returns receipts for payments this old, but it still serves the logs
+of the block. The verifier reads the block from the stored bundle, then decodes
+the `Spent` from the chain and checks every field against the record.
 
 ## How it runs
 

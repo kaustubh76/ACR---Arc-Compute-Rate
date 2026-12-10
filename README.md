@@ -135,6 +135,43 @@ curl -s https://acr-api-mainnet.onrender.com/onchain/ACR-INF   # the settlement-
 
 ---
 
+## Proof-of-Print: every print re-derivable from bytes on Walrus
+
+*Arc × Walrus Challenge, December 2026. Runbook: [`docs/PROOF_OF_PRINT.md`](docs/PROOF_OF_PRINT.md).*
+
+A benchmark you can't recompute is a number you have to trust. A dedicated
+`ACROracleV2` on Arc testnet prints ACR-INF, ACR-GPU and ACR-DATA every hour.
+For each fixing, the exact bytes the estimator ran on (the trades, the seller
+attestations in the order it read them, the nine settings it reads, the basket
+file, and the producer's numeric stack) are stored on **Walrus through Morse**.
+Their sha256 and blob id are recorded on Arc by a write-once
+**`EvidenceLedger`**. Anyone can fetch the bytes, check them against Arc, re-run
+the estimator, and get the oracle's own integers, bit for bit.
+
+Payments get the same treatment. Every `PolicyWallet` spend commits on chain to
+a `decisionHash`. The record behind it used to live on a disk each deploy
+erased; now it is on Walrus and recorded too. That covers a live 0.04 USDC
+payment and the six real acr-fleet payments from October, backfilled from the
+committed archive only after each re-hashed to its on-chain `decisionHash`.
+
+```bash
+uv run python scripts/verify_walrus.py all                       # every print and payment on the ledger
+uv run python scripts/verify_walrus.py print --latest --tamper   # four forgeries, each caught at its own check
+```
+
+| | Arc testnet (5042002) |
+|---|---|
+| Proof oracle (`ACROracleV2`) | [`0x792Af16E9804968782b337a0b9D69C0de6b21CA6`](https://explorer.testnet.arc.io/address/0x792Af16E9804968782b337a0b9D69C0de6b21CA6) |
+| `EvidenceLedger` | [`0x6F70B3332Ec98B6b954f55898CfAcD61C1B23433`](https://explorer.testnet.arc.io/address/0x6F70B3332Ec98B6b954f55898CfAcD61C1B23433) |
+| Morse publication | `acr-proof-of-print`, collections `prints` and `decisions` |
+
+Honest limits: the market tape is simulated (this proves the pipeline, not the
+data); EXACT is bit-exact on the producing platform and other BLAS builds report
+`DRIFT`; Arc cannot see Sui, so availability is checked off-chain; Walrus testnet
+storage is time-limited. All of it is spelled out in the runbook.
+
+---
+
 ## Tameion — the spend operator
 
 *Canteen × Circle × Arc, 27 September – 10 October 2026.*
@@ -381,6 +418,7 @@ Stated here rather than discovered. The full trust model — who can do what, an
 | [`docs/GLOSSARY.md`](docs/GLOSSARY.md) | Every technical term in plain English, with analogies |
 | [`IMPLEMENTATION.md`](IMPLEMENTATION.md) | Implementation notes and the layout → blueprint mapping |
 | [`docs/TAMEION.md`](docs/TAMEION.md) | The Tameion spend operator: the delta, what is live, and the four decisions worth arguing with |
+| [`docs/PROOF_OF_PRINT.md`](docs/PROOF_OF_PRINT.md) | Proof-of-Print: verify any ACR print or payment from its bytes on Walrus, with no key |
 
 The full index, including the runbooks, is [`docs/README.md`](docs/README.md).
 

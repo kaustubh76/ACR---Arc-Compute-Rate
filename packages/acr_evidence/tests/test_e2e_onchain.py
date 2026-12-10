@@ -318,8 +318,10 @@ def test_verify_all_checks_every_subject_and_catches_a_stray_one(env, recorded):
     from acr_evidence.walrus import blob_id_to_bytes32
 
     ts, ids, _ = recorded
-    reps = verify_all(_ctx(env))
+    reps = verify_all(_ctx(env), refs_from_block=0)
     prints = [r for r in reps if r.kind == "print"]
+    assert all(str(r.facts.get("morse_ref", "")).startswith("morse:") for r in reps), \
+        [r.facts.get("morse_ref") for r in reps]
     assert reps and all(r.result == "EXACT" for r in reps), [(r.kind, r.result) for r in reps]
     assert {r.facts["index_id"] for r in prints if r.facts["ts"] == ts} == set(ids)
     assert worst_exit(reps) == 0

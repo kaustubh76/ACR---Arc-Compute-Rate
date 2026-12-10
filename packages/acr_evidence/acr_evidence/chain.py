@@ -182,6 +182,25 @@ def onchain_payload(index_id: str, p: dict) -> dict[str, str]:
     }
 
 
+def morse_refs(w3, ledger_address: str, from_block: int, *, page: int = 9_000) -> dict[str, str]:
+    """``{subject_hex: morseRef}`` from the ledger's ``Recorded`` events.
+
+    The Morse entry reference lives only in the event (it is not 32 bytes), so
+    this is the one place a verifier reads logs for it. Best effort: a page the
+    RPC refuses is skipped, and the caller treats a missing ref as unknown."""
+    c = ledger(w3, ledger_address)
+    head = int(w3.eth.block_number)
+    out: dict[str, str] = {}
+    for lo in range(int(from_block), head + 1, page):
+        try:
+            logs = c.events.Recorded().get_logs(from_block=lo, to_block=min(lo + page - 1, head))
+        except Exception:  # noqa: BLE001
+            continue
+        for ev in logs:
+            out["0x" + bytes(ev["args"]["subject"]).hex()] = str(ev["args"]["morseRef"])
+    return out
+
+
 def decode_spent(w3, log) -> dict:
     ev = w3.eth.contract(abi=[SPENT_EVENT_ABI]).events.Spent().process_log(log)
     a = ev["args"]

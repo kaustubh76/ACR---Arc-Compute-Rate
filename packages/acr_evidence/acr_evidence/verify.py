@@ -398,7 +398,7 @@ def worst_exit(reports: list[Report]) -> int:
 
 
 def verify_all(ctx: Ctx, *, sample: int | None = None, seed: int | None = None,
-               progress=None) -> list[Report]:
+               progress=None, refs_from_block: int | None = None) -> list[Report]:
     """Every subject the EvidenceLedger holds, checked from its Walrus bytes.
 
     Entries are grouped by blob so each bundle is fetched once: a fixing's three
@@ -419,6 +419,7 @@ def verify_all(ctx: Ctx, *, sample: int | None = None, seed: int | None = None,
         e = ch.entry_of(ctx.w3, ctx.ledger, subj)
         if e is not None:
             groups.setdefault((e["blobId"], e["contentHash"], e["kind"]), []).append((subj, e))
+    refs = ch.morse_refs(ctx.w3, ctx.ledger, refs_from_block) if refs_from_block is not None else {}
     keys = list(groups)
     prints = [k for k in keys if k[2] == 1]
     if sample is not None and sample < len(prints):
@@ -456,7 +457,7 @@ def verify_all(ctx: Ctx, *, sample: int | None = None, seed: int | None = None,
         for subj, _e in members:
             r = Report("print" if kind == 1 else "decision", "0x" + subj.hex())
             r.facts.update({"blob_id": blob_id, "content_hash": content_hash, "walrus_url": url,
-                            "recorded_at": _e["recordedAt"]})
+                            "recorded_at": _e["recordedAt"], "morse_ref": refs.get("0x" + subj.hex())})
             r.add("recorded on the ledger", "pass", f"blob {blob_id}")
             r.add("bytes fetched from Walrus", "pass", f"{len(raw)} bytes")
             r.facts["_raw"] = raw

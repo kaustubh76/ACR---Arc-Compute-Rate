@@ -145,7 +145,8 @@ def cmd_all(args) -> int:
     ctx, net = ctx_from(args)
     print(f"{B}ACR Proof-of-Print: everything on EvidenceLedger {ctx.ledger}{X}")
     reports = verify_all(ctx, sample=args.sample, seed=args.seed,
-                         progress=(lambda m: print(f"  {D}{m}{X}", flush=True)) if args.progress else None)
+                         progress=(lambda m: print(f"  {D}{m}{X}", flush=True)) if args.progress else None,
+                         refs_from_block=net.get("ledger_deploy_block") if ctx.ledger == net.get("evidence_ledger") else None)
     fixings: dict[int, list] = {}
     payments = []
     for r in reports:
@@ -163,12 +164,14 @@ def cmd_all(args) -> int:
     for ts in sorted(fixings):
         rs = sorted(fixings[ts], key=lambda r: str(r.facts.get("index_id", "")))
         cells = "  ".join(f"{r.facts.get('index_id', r.subject[:10])} {mark(r.result)}" for r in rs)
-        print(f"  fixing {ts if ts >= 0 else '?':>10}  {cells}  {D}{rs[0].facts.get('blob_id', '')}{X}")
+        ref = rs[0].facts.get("morse_ref") or rs[0].facts.get("blob_id", "")
+        print(f"  fixing {ts if ts >= 0 else '?':>10}  {cells}  {D}{ref}{X}")
     for r in payments:
         sp = r.facts.get("spent") or {}
         amt = f"{int(sp['amount']) / 1e6:.6f} USDC to {sp['to'][:10]}…" if sp else ""
         print(f"  payment {str(r.facts.get('decision_hash', ''))[:12]}…  {mark(r.result)}  "
-              f"{D}{amt} on {str(r.facts.get('wallet', ''))[:10]}…  {r.facts.get('blob_id', '')}{X}")
+              f"{D}{amt} on {str(r.facts.get('wallet', ''))[:10]}…  "
+              f"{r.facts.get('morse_ref') or r.facts.get('blob_id', '')}{X}")
     bad = [r for r in reports if r.result != "EXACT"]
     for r in bad:
         show(r, title=f"{r.kind} {r.facts.get('index_id', '')} {r.facts.get('ts', r.facts.get('decision_hash', ''))}")
