@@ -46,7 +46,7 @@ def test_same_fixing_builds_the_same_bytes(fixing, bundle_bytes):
     again = build_print_bundle(
         inputs, chain_id=5042002, oracle="0x00000000000000000000000000000000000000AA",
         c_human_json=read_basket_text(), producer=producer_fingerprint(),
-        tape={"source": "sim", "events_per_service": 600, "horizon": 7200.0},
+        tape={"source": "sim", "events_per_service": 1500, "horizon": 7200.0},
     )
     assert again == bundle_bytes
     assert sha256_hex(again) == sha256_hex(bundle_bytes)
