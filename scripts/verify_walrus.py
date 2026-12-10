@@ -5,6 +5,7 @@
     uv run python scripts/verify_walrus.py print --latest --tamper
     uv run python scripts/verify_walrus.py decision --hash 0x… [--tx 0x…] [--tamper]
     uv run python scripts/verify_walrus.py coverage
+    uv run python scripts/verify_walrus.py all [--sample N]     # everything on the ledger
 
 For a print, in order: the EvidenceLedger names a Walrus blob for it; the blob
 can be fetched; its sha256 is the one recorded; it names this print; the print
@@ -138,6 +139,60 @@ def cmd_coverage(args) -> int:
     return 0 if not c["missing"] else 1
 
 
+def cmd_all(args) -> int:
+    from acr_evidence.verify import coverage, verify_all, worst_exit
+
+    ctx, net = ctx_from(args)
+    print(f"{B}ACR Proof-of-Print: everything on EvidenceLedger {ctx.ledger}{X}")
+    reports = verify_all(ctx, sample=args.sample, seed=args.seed,
+                         progress=(lambda m: print(f"  {D}{m}{X}", flush=True)) if args.progress else None)
+    fixings: dict[int, list] = {}
+    payments = []
+    for r in reports:
+        if r.kind == "print" and "ts" in r.facts:
+            fixings.setdefault(int(r.facts["ts"]), []).append(r)
+        elif r.kind == "decision":
+            payments.append(r)
+        else:
+            fixings.setdefault(-1, []).append(r)
+
+    def mark(res: str) -> str:
+        c = G if res == "EXACT" else (Y if res in ("DRIFT", "PENDING", "UNAVAILABLE") else R)
+        return f"{c}{res}{X}"
+
+    for ts in sorted(fixings):
+        rs = sorted(fixings[ts], key=lambda r: str(r.facts.get("index_id", "")))
+        cells = "  ".join(f"{r.facts.get('index_id', r.subject[:10])} {mark(r.result)}" for r in rs)
+        print(f"  fixing {ts if ts >= 0 else '?':>10}  {cells}  {D}{rs[0].facts.get('blob_id', '')}{X}")
+    for r in payments:
+        sp = r.facts.get("spent") or {}
+        amt = f"{int(sp['amount']) / 1e6:.6f} USDC to {sp['to'][:10]}…" if sp else ""
+        print(f"  payment {str(r.facts.get('decision_hash', ''))[:12]}…  {mark(r.result)}  "
+              f"{D}{amt} on {str(r.facts.get('wallet', ''))[:10]}…  {r.facts.get('blob_id', '')}{X}")
+    bad = [r for r in reports if r.result != "EXACT"]
+    for r in bad:
+        show(r, title=f"{r.kind} {r.facts.get('index_id', '')} {r.facts.get('ts', r.facts.get('decision_hash', ''))}")
+    n_p = sum(len(v) for v in fixings.values())
+    ok_p = sum(1 for v in fixings.values() for r in v if r.result == "EXACT")
+    ok_d = sum(1 for r in payments if r.result == "EXACT")
+    cov = coverage(ctx, net["index_ids"])
+    print(f"\n{B}prints {ok_p}/{n_p} EXACT{X} across {len([t for t in fixings if t >= 0])} fixing(s)"
+          f"{' (a sample of ' + str(args.sample) + ')' if args.sample else ''};  "
+          f"{B}payments {ok_d}/{len(payments)} EXACT{X};  "
+          f"oracle coverage {cov['recorded']}/{cov['total']} recorded"
+          + (f", {len(cov['pending'])} pending" if cov["pending"] else "")
+          + (f", {R}{len(cov['missing'])} missing{X}" if cov["missing"] else ""))
+    if args.json:
+        def lean(r):
+            d = r.as_dict()
+            d["facts"] = {k: v for k, v in d["facts"].items() if not k.startswith("_")}
+            return d
+
+        print(json.dumps([lean(r) for r in reports], default=str))
+    code = worst_exit(reports)
+    return code if code else (1 if cov["missing"] else 0)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--rpc")
@@ -156,13 +211,18 @@ def main() -> int:
     d.add_argument("--hash", required=True)
     d.add_argument("--tx")
     d.add_argument("--tamper", action="store_true")
+    a = sub.add_parser("all")
+    a.add_argument("--sample", type=int, help="check this many random fixings (payments: all)")
+    a.add_argument("--seed", type=int)
+    a.add_argument("--progress", action="store_true")
     c = sub.add_parser("coverage")
     c.add_argument("--indices", nargs="+")
     args = ap.parse_args()
     from acr_core.config import ACRSettings
 
     ACRSettings.model_config["env_file"] = None
-    return {"print": cmd_print, "decision": cmd_decision, "coverage": cmd_coverage}[args.cmd](args)
+    return {"print": cmd_print, "decision": cmd_decision, "coverage": cmd_coverage,
+            "all": cmd_all}[args.cmd](args)
 
 
 if __name__ == "__main__":

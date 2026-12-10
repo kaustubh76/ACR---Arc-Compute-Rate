@@ -384,6 +384,107 @@ def tamper_decision(ctx: Ctx, raw: bytes, decision_hash: str, spent: dict | None
             check_decision_bundle(rep, ctx, forged, sha256_0x(forged), decision_hash, spent))
 
 
+# --- everything ---------------------------------------------------------------
+
+
+def worst_exit(reports: list[Report]) -> int:
+    """One exit code for many results: falsified (1) beats cannot-check (3)
+    beats drift (4) beats exact (0)."""
+    codes = {r.exit_code for r in reports}
+    for c in (1, 3, 4):
+        if c in codes:
+            return c
+    return 0
+
+
+def verify_all(ctx: Ctx, *, sample: int | None = None, seed: int | None = None,
+               progress=None) -> list[Report]:
+    """Every subject the EvidenceLedger holds, checked from its Walrus bytes.
+
+    Entries are grouped by blob so each bundle is fetched once: a fixing's three
+    prints share one bundle. Each bundle must account for EVERY subject the
+    ledger points at it (a print subject is re-derived from the bundle's own
+    oracle, index and timestamp; a decision subject from its wallet and hash),
+    then each print is recomputed and each payment checked as the single-item
+    commands would. ``sample`` checks that many random fixings (all payments
+    are always checked: they are cheap).
+    """
+    import random
+
+    led = ch.ledger(ctx.w3, ctx.ledger)
+    n = int(led.functions.count().call())
+    groups: dict[tuple, list[tuple[bytes, dict]]] = {}
+    for i in range(n):
+        subj = bytes(led.functions.subjectAt(i).call())
+        e = ch.entry_of(ctx.w3, ctx.ledger, subj)
+        if e is not None:
+            groups.setdefault((e["blobId"], e["contentHash"], e["kind"]), []).append((subj, e))
+    keys = list(groups)
+    prints = [k for k in keys if k[2] == 1]
+    if sample is not None and sample < len(prints):
+        keep = set(random.Random(seed).sample(prints, sample))
+        keys = [k for k in keys if k[2] != 1 or k in keep]
+    out: list[Report] = []
+    for blob, content_hash, kind in keys:
+        members = groups[(blob, content_hash, kind)]
+        blob_id = bytes32_to_blob_id(blob)
+        url = f"{ctx.aggregators[0].rstrip('/')}/v1/blobs/{blob_id}"
+        if progress:
+            progress(f"{'fixing' if kind == 1 else 'payment'} blob {blob_id}")
+        try:
+            raw = fetch_blob(blob_id, ctx.aggregators)
+        except Unavailable as exc:
+            for subj, _e in members:
+                r = Report("print" if kind == 1 else "decision", "0x" + subj.hex())
+                r.facts.update({"blob_id": blob_id, "walrus_url": url})
+                r.add("recorded on the ledger", "pass", f"blob {blob_id}")
+                r.add("bytes fetched from Walrus", "fail", str(exc))
+                out.append(r.done(UNAVAILABLE))
+            continue
+        try:
+            b = parse_bundle(raw)
+        except BundleError as exc:
+            b = {"schema": None, "_error": str(exc)}
+        explained: dict[bytes, tuple] = {}
+        if kind == 1 and b.get("schema") == SCHEMA_PRINT:
+            ts = int(float(b["print_ts"]))
+            for iid in b.get("prints", {}):
+                explained[ch.print_subject(b["oracle"], iid, ts)] = ("print", iid, ts)
+        elif kind == 2 and b.get("schema") == SCHEMA_DECISION:
+            dh = bytes.fromhex(str(b["decision_hash"])[2:])
+            explained[ch.decision_subject(b["wallet"], dh)] = ("decision", b["wallet"], b["decision_hash"])
+        for subj, _e in members:
+            r = Report("print" if kind == 1 else "decision", "0x" + subj.hex())
+            r.facts.update({"blob_id": blob_id, "content_hash": content_hash, "walrus_url": url,
+                            "recorded_at": _e["recordedAt"]})
+            r.add("recorded on the ledger", "pass", f"blob {blob_id}")
+            r.add("bytes fetched from Walrus", "pass", f"{len(raw)} bytes")
+            r.facts["_raw"] = raw
+            what = explained.get(subj)
+            if what is None:
+                if sha256_0x(raw) != content_hash:
+                    r.add("bytes match the ledger", "fail", f"ledger {content_hash}, bytes {sha256_0x(raw)}")
+                    out.append(r.done(CONTENT_MISMATCH))
+                else:
+                    r.add("bundle names this subject", "fail",
+                          b.get("_error") or "the ledger points this subject at a bundle that does not name it")
+                    out.append(r.done(BUNDLE_INVALID))
+                continue
+            if what[0] == "print":
+                _, iid, ts = what
+                r.facts.update({"index_id": iid, "ts": ts, "oracle": ctx.oracle})
+                onchain = ch.find_print(ctx.w3, ctx.oracle, iid, ts)
+                out.append(check_print_bundle(r, ctx, raw, content_hash, iid, ts, onchain))
+            else:
+                _, wallet, dh = what
+                r.facts.update({"decision_hash": dh, "wallet": wallet})
+                stored = b.get("spent") or {}
+                spent = ch.find_spent(ctx.w3, wallet, dh, tx=stored.get("tx"),
+                                      block=int(stored["block"]) if stored.get("block") is not None else None)
+                out.append(check_decision_bundle(r, ctx, raw, content_hash, dh, spent))
+    return out
+
+
 # --- coverage -----------------------------------------------------------------
 
 

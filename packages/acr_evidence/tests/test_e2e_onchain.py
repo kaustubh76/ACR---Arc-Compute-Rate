@@ -308,3 +308,32 @@ def test_a_payment_and_its_reason_round_trip(env, recorded, monkeypatch):
     assert rep2.result == "EXACT", [c.__dict__ for c in rep2.checks]
     assert rep2.facts["wallet"] == wallet.address
     assert verify_decision(replace(_ctx(env), wallets=("0x" + "11" * 20,)), dh).result == "NOT_RECORDED"
+
+
+def test_verify_all_checks_every_subject_and_catches_a_stray_one(env, recorded):
+    """`verify_walrus.py all`: every ledger subject, each blob fetched once.
+    A subject pointed at a real bundle that does not name it must not pass just
+    because the bytes are genuine."""
+    from acr_evidence.verify import verify_all, worst_exit
+    from acr_evidence.walrus import blob_id_to_bytes32
+
+    ts, ids, _ = recorded
+    reps = verify_all(_ctx(env))
+    prints = [r for r in reps if r.kind == "print"]
+    assert reps and all(r.result == "EXACT" for r in reps), [(r.kind, r.result) for r in reps]
+    assert {r.facts["index_id"] for r in prints if r.facts["ts"] == ts} == set(ids)
+    assert worst_exit(reps) == 0
+
+    one = next(r for r in prints if r.facts["ts"] == ts)
+    stray = b"\x42" * 32
+    acct, w3 = env["acct"], env["w3"]
+    fn = env["ledger"].functions.record(1, [stray], bytes.fromhex(one.facts["content_hash"][2:]),
+                                        blob_id_to_bytes32(one.facts["blob_id"]), "test:stray")
+    _send(w3, acct, fn.build_transaction({"from": acct.address, "gas": 300_000,
+                                          "nonce": w3.eth.get_transaction_count(acct.address),
+                                          "chainId": w3.eth.chain_id}))
+    reps = verify_all(_ctx(env))
+    bad = [r for r in reps if r.subject == "0x" + stray.hex()]
+    assert len(bad) == 1 and bad[0].result == "BUNDLE_INVALID", [(r.subject, r.result) for r in reps]
+    assert worst_exit(reps) == 1
+    assert all(r.result == "EXACT" for r in reps if r is not bad[0])
