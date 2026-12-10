@@ -1,0 +1,8 @@
+{
+  "name": "acr-walrus-tooling",
+  "private": true,
+  "description": "Pinned Morse CLI for ACR Proof-of-Print: the worker shells out to node_modules/.bin/morse.",
+  "dependencies": {
+    "@arcadiasystems/morse-cli": "0.14.0"
+  }
+}
