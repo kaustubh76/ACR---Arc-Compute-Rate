@@ -54,12 +54,12 @@ Exit codes: `0` EXACT · `1` falsified · `2` usage · `3` cannot check now · `
 
 | | Address / link |
 |---|---|
-| Proof oracle (`ACROracleV2`, Arc testnet 5042002) | _filled at deploy_ |
-| `EvidenceLedger` | _filled at deploy_ |
+| Proof oracle (`ACROracleV2`, Arc testnet 5042002) | [`0x792Af16E9804968782b337a0b9D69C0de6b21CA6`](https://testnet.arcscan.app/address/0x792Af16E9804968782b337a0b9D69C0de6b21CA6) |
+| `EvidenceLedger` | [`0x6F70B3332Ec98B6b954f55898CfAcD61C1B23433`](https://testnet.arcscan.app/address/0x6F70B3332Ec98B6b954f55898CfAcD61C1B23433) (deployed at block 76626264) |
 | `PolicyWallet` (the payment) | `0xa67F188746f479A9d93D112BeeB7aadB90bE834b` |
-| Morse publication (Walrus testnet) | _filled at deploy_ |
-| One bundle on a Walrus aggregator | _filled after the first fixing_ |
-| The payment (`Spent` with `decisionHash`) | _filled after the payment_ |
+| Morse publication (Walrus testnet) | `acr-proof-of-print` (`0x6d80b60d5479eba4d8694052f4e8a0677b49479b92dd89c597612ad490d5c813`), blob-mode collections `prints` and `decisions` |
+| One bundle on a Walrus aggregator | [the first fixing, 1796918400](https://aggregator.walrus-testnet.walrus.space/v1/blobs/XPupXD8JFgxCCKueYkmxuuiZSE6yTy44k66W-w1xQs0) (771,812 bytes, `morse:testnet:acr-proof-of-print/prints/0`) |
+| The payment (`Spent` with `decisionHash`) | [`0xe5a47fd9…75bb`](https://testnet.arcscan.app/tx/0xe5a47fd99f8204454adcd3158df9f3d5c25c2e6634893648e032d3678e3975bb): 0.04 USDC to `0x1547B0d3C334F264D28B087566B512AB5CD85379`, decisionHash `0xa4f1c9de0407b8af80a5afac8e280413094f2149183e24df9fee965b0ee2406e`; its record is [on Walrus](https://aggregator.walrus-testnet.walrus.space/v1/blobs/TdbOTcI4tvKMVwnJqQeW8OsSMXhpGQOldqDkLS8S6Mc) |
 
 ## How it runs
 
@@ -93,8 +93,12 @@ walrus_worker.py (loop)    confirmed on chain → re-derived EXACT in a fresh pr
 - **Arc can't see Sui.** The ledger proves which bytes were committed, not that
   Walrus still serves them. Availability is checked off-chain, and an unavailable
   blob is reported as `UNAVAILABLE`, never as a mismatch.
-- **Walrus testnet is not forever.** Blobs are stored for 53 epochs (one day each
-  on testnet, about 53 days), and the Walrus testnet is wiped every few months.
+- **Walrus testnet is not forever.** Testnet epochs are one day. The first fixing
+  was stored for 53 epochs (the maximum); later blobs are stored for 30, which is
+  what our testnet WAL covers at one blob an hour (each blob is billed about
+  65 MiB, mostly shard metadata, so ~0.011 WAL at 30 epochs). That keeps
+  everything through early January 2027. The Walrus testnet is also wiped every
+  few months.
   Morse uploads blobs as deletable, so the Sui key that paid for them could delete
   them early. That would show as `UNAVAILABLE`; it could never substitute
   different bytes.
@@ -105,6 +109,11 @@ walrus_worker.py (loop)    confirmed on chain → re-derived EXACT in a fresh pr
   differ in the last bits, which the verifier reports as `DRIFT` (exit 4), distinct
   from both EXACT and a mismatch. The bundle records the producer's numeric stack
   so the difference is visible.
+- **The payment pays ourselves.** The one real PolicyWallet payment sends
+  0.04 USDC to `0x1547B0d3…5379`, which is ACR's own press address and the
+  wallet's agent. It is a real `spend` through the real policy (budget, per-tx
+  limit, `Spent` with `decisionHash`), and its record says so in a `memo`; it is
+  not a purchase from a third party.
 - **A dedicated oracle.** These prints go to their own `ACROracleV2` instance,
   deployed from the same source as ACR's oracles, whose only signer is the
   producer. The existing testnet oracle can also be posted to by the hosted press,
