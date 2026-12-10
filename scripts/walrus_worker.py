@@ -26,6 +26,52 @@ import os  # noqa: E402
 import shutil  # noqa: E402
 import time  # noqa: E402
 
+#: Measured on Walrus testnet, Dec 2026, one blob per hourly fixing: Sui gas for
+#: register + certify + the Morse entry, and the blob's billed size (64 MiB of it
+#: is shard metadata, whatever the bundle's size).
+SUI_PER_UPLOAD = 0.008
+BILLED_MIB = 65
+#: Arc USDC per fixing: three oracle posts and one ledger record.
+USDC_PER_FIXING = 0.044
+
+
+def funds(priv: dict, rpc: str) -> dict:
+    """Balances that keep the soak going, and roughly how many hours they last.
+
+    The WAL cost uses the testnet price measured in Dec 2026 (5,299 FROST per
+    MiB-epoch, 10,598 per MiB written) and the configured epochs; it is an
+    estimate, not a live price. "Could not read" stays None, never 0."""
+    from acr_evidence.walrus import sui_balances
+
+    epochs = int(priv.get("ACR_WALRUS_EPOCHS") or 53)
+    wal_per_blob = BILLED_MIB * (5_299 * epochs + 10_598) / 1e9
+    out: dict = {"epochs": epochs, "wal_per_blob": round(wal_per_blob, 5)}
+    sui_addr = priv.get("ACR_WALRUS_SUI_ADDRESS")
+    b = sui_balances(sui_addr) if sui_addr else None
+    out["sui"] = None if b is None else round(b.get("SUI", 0.0), 6)
+    out["wal"] = None if b is None else round(b.get("WAL", 0.0), 6)
+    try:
+        from acr_evidence import chain as ch
+
+        w3 = ch.connect(rpc)
+        out["arc_usdc"] = round(w3.eth.get_balance(w3.to_checksum_address(priv["ACR_EVIDENCE_ADDRESS"])) / 1e18, 6)
+    except Exception:  # noqa: BLE001 — a status line must not crash on a flaky RPC
+        out["arc_usdc"] = None
+    floor_sui = float(priv.get("ACR_WALRUS_MIN_SUI") or 0.05)
+    floor_wal = float(priv.get("ACR_WALRUS_MIN_WAL") or 0.04)
+    hours = []
+    if out["sui"] is not None:
+        hours.append(("SUI gas", (out["sui"] - floor_sui) / SUI_PER_UPLOAD))
+    if out["wal"] is not None:
+        hours.append(("WAL storage", (out["wal"] - floor_wal) / wal_per_blob))
+    if out["arc_usdc"] is not None:
+        hours.append(("Arc USDC", out["arc_usdc"] / USDC_PER_FIXING))
+    if hours:
+        what, h = min(hours, key=lambda x: x[1])
+        out["runway_hours"] = max(0, int(h))
+        out["runs_out_first"] = what
+    return out
+
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -52,7 +98,9 @@ def main() -> int:
     worker.dirs(spool)
 
     if args.status:
-        print(json.dumps(worker.status(spool), indent=1, default=str))
+        st = worker.status(spool)
+        st["funds"] = funds(load_env_file(args.env_file), args.rpc)
+        print(json.dumps(st, indent=1, default=str))
         return 0
     if args.retry_dead:
         src = spool / "dead" / args.retry_dead

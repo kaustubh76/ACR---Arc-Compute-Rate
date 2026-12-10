@@ -7,7 +7,7 @@ overridden by flags on scripts/verify_walrus.py.
 TESTNET = {
     "chain_id": 5042002,
     "rpc": "https://rpc.testnet.arc.io",
-    "explorer": "https://testnet.arcscan.app",
+    "explorer": "https://explorer.testnet.arc.io",
     "proof_oracle": "0x792Af16E9804968782b337a0b9D69C0de6b21CA6",
     "evidence_ledger": "0x6F70B3332Ec98B6b954f55898CfAcD61C1B23433",
     "ledger_deploy_block": 76626264,
