@@ -1,6 +1,7 @@
 """One real PolicyWallet payment on Arc testnet, with its reason stored on Walrus.
 
-    uv run python scripts/proof_spend.py --keys-env /path/to/.env --to 0xVENDOR [--amount 0.04]
+    uv run python scripts/proof_spend.py --keys-env /path/to/.env --to 0xVENDOR [--amount 0.04] --dry-run
+    uv run python scripts/proof_spend.py --keys-env /path/to/.env --to 0xVENDOR [--amount 0.04] --yes
 
 The decision record names the proof-oracle print it paid against (index,
 timestamp, the exact WAD value and that print's EvidenceLedger subject). The
@@ -33,6 +34,8 @@ def main() -> int:
     ap.add_argument("--index", default="ACR-INF")
     ap.add_argument("--spool", default="~/.acr-proof/spool")
     ap.add_argument("--rpc", default="https://rpc.testnet.arc.io")
+    ap.add_argument("--memo", default="", help="a plain note stored in the record (omitted when empty)")
+    ap.add_argument("--dry-run", action="store_true", help="print the record and its hash, send nothing")
     ap.add_argument("--yes", action="store_true", help="skip the confirmation prompt")
     args = ap.parse_args()
 
@@ -44,6 +47,9 @@ def main() -> int:
     from acr_evidence.runtime import load_env_file
     from acr_oracle_client.policy import PolicyClient, decision_hash
     from acr_oracle_client.signer import LocalKeySigner
+    from web3 import Web3
+
+    to = Web3.to_checksum_address(args.to)
 
     keys = load_env_file(args.keys_env)
     agent_key, owner_key = keys.get("ACR_POSTER_PRIVATE_KEY"), keys.get("ACR_BUYER_PRIVATE_KEY")
@@ -70,7 +76,7 @@ def main() -> int:
     b = pc.budget(args.category) or {}
     record = {
         "obligation_id": f"proof:{args.index}:{ts}",
-        "vendor": args.to.lower(),
+        "vendor": to.lower(),
         "category": args.category,
         "billed_usdc": args.amount,
         "intent": "pay",
@@ -84,13 +90,18 @@ def main() -> int:
             "evidence_subject": "0x" + ch.print_subject(oracle, args.index, ts).hex(),
         },
     }
+    if args.memo:
+        record["memo"] = args.memo
     dh = "0x" + decision_hash(record).hex()
-    print(json.dumps({"wallet": wallet, "budget": b, "paying": args.amount, "to": args.to,
+    print(json.dumps({"wallet": wallet, "budget": b, "paying": args.amount, "to": to,
                       "decisionHash": dh, "record": record}, indent=1, default=str))
+    if args.dry_run:
+        print("dry run: nothing sent (the hash changes with the print it names, so re-check before --yes)")
+        return 0
     if not args.yes and input("send this payment? [y/N] ").strip().lower() != "y":
         print("not sent")
         return 1
-    tx = pc.spend(args.category, args.to, args.amount, record)
+    tx = pc.spend(args.category, to, args.amount, record)
     print(json.dumps({"tx": tx, "explorer": f"{TESTNET['explorer']}/tx/{tx}", "decisionHash": dh,
                       "verify": f"uv run python scripts/verify_walrus.py decision --hash {dh} --tx {tx}"},
                      indent=1))

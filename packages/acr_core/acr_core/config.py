@@ -527,8 +527,11 @@ class ACRSettings(BaseSettings):
     walrus_epochs: int = 53
     #: The Sui address paying for Walrus storage (balance pre-checks only).
     walrus_sui_address: str = ""
-    walrus_min_sui: float = 0.2
-    walrus_min_wal: float = 0.2
+    #: Below either floor the worker PAUSES uploads (it never half-pays). One
+    #: blob costs ~0.019 WAL at 53 epochs on testnet (64 MiB of it is shard
+    #: metadata, whatever the size), so a floor of ~2 blobs strands little.
+    walrus_min_sui: float = 0.05
+    walrus_min_wal: float = 0.04
     #: The pinned Morse CLI (walrus/package.json).
     morse_bin: str = "walrus/node_modules/.bin/morse"
     #: After this many failed attempts an item moves to the spool's dead/.

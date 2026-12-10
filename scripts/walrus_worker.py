@@ -65,7 +65,10 @@ def main() -> int:
         return 0
 
     priv = load_env_file(args.env_file)
-    for k in ("ACR_EVIDENCE_LEDGER_ADDRESS",):
+    # The make targets run under `env -i`, so a setting that lives only in the
+    # private env file must be copied here or it silently reverts to its default.
+    for k in ("ACR_EVIDENCE_LEDGER_ADDRESS", "ACR_WALRUS_EPOCHS",
+              "ACR_WALRUS_MIN_SUI", "ACR_WALRUS_MIN_WAL", "ACR_WALRUS_AGGREGATOR_URLS"):
         if priv.get(k):
             os.environ.setdefault(k, priv[k])
     os.environ.setdefault("ACR_ARC_RPC_URL", args.rpc)
@@ -87,7 +90,8 @@ def main() -> int:
     if int(port.w3.eth.chain_id) != args.chain_id:
         sys.exit(f"refusing: RPC chain {port.w3.eth.chain_id} != {args.chain_id}")
     print(f"worker: recorder {port.address} -> ledger {s.evidence_ledger_address}; "
-          f"morse {deps.network}/{deps.publication}; spool {spool}", flush=True)
+          f"morse {deps.network}/{deps.publication} for {deps.epochs} epochs "
+          f"(pause below {deps.min_sui} SUI / {deps.min_wal} WAL); spool {spool}", flush=True)
 
     while True:
         try:
