@@ -12,6 +12,7 @@ dependencies = [
     "acr-instrument",
     "acr-oracle-client",
     "acr-index-api",
+    "acr-evidence",
 ]
 
 [project.optional-dependencies]
@@ -40,6 +41,7 @@ acr-estimator = { workspace = true }
 acr-instrument = { workspace = true }
 acr-oracle-client = { workspace = true }
 acr-index-api = { workspace = true }
+acr-evidence = { workspace = true }
 
 [tool.uv.workspace]
 members = ["packages/*", "services/*"]

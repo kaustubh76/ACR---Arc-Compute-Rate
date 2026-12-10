@@ -286,6 +286,28 @@ def estimate_index(
     return print_obj, diag
 
 
+def stamp_provenance(p: ACRPrint, settings, window_s: float) -> ACRPrint:
+    """The four v2 fields a print carries beyond what the estimator returns.
+
+    The window is the NOMINAL one: `window_s` ending at the print's economic
+    timestamp. The store's actual slice bounds are tape-relative and wrap the
+    day, while the print timestamp is epoch-aligned, so publishing the raw slice
+    as epoch bounds would be meaningless. This is a true statement about what
+    the print claims to describe, not a claim about which events were used —
+    the evidence bundle (acr_evidence) is what records the actual slice.
+
+    One function, so the press that stamps a print and the verifier that
+    re-derives it cannot stamp it two different ways.
+    """
+    from .cleaning import policy_hash
+
+    return p.model_copy(update={
+        "policy_hash": policy_hash(settings),
+        "window_start": p.ts - window_s,
+        "window_end": p.ts,
+    })
+
+
 def estimate_all(
     events: list[TapeEvent],
     attestations: list[SellerAttestation],

@@ -506,6 +506,34 @@ class ACRSettings(BaseSettings):
     #: spending until the wallet is empty.
     press_print_floor_usdc: float = 0.25
 
+    # --- Proof-of-Print: evidence on Walrus, recorded on Arc ----------------
+    # All empty/off by default, so nothing changes for the press, CI or mainnet.
+    #: Where print bundles and payment decision records are spooled for the
+    #: Walrus worker. Must be OUTSIDE the repo and never `data/` (wiped on
+    #: deploy, holds secrets). Empty = off: no spend path writes anything.
+    evidence_spool_dir: str = ""
+    #: The EvidenceLedger that records which bytes each print/payment came from.
+    evidence_ledger_address: str = ""
+    #: The DEDICATED proof oracle. Deliberately NOT `oracle_v2_address`: the
+    #: press posts to that one, and a print there without its inputs stored
+    #: would break the proof's one promise.
+    proof_oracle_address: str = ""
+    #: Key that signs proof-oracle prints and records evidence (testnet only).
+    evidence_private_key: str = ""
+    #: Walrus aggregators tried in order when fetching a blob back.
+    walrus_aggregator_urls: str = "https://aggregator.walrus-testnet.walrus.space"
+    #: Walrus storage epochs per upload. Testnet epochs are one day and the cap
+    #: is 53; Morse's default of 3 would expire before anyone checks.
+    walrus_epochs: int = 53
+    #: The Sui address paying for Walrus storage (balance pre-checks only).
+    walrus_sui_address: str = ""
+    walrus_min_sui: float = 0.2
+    walrus_min_wal: float = 0.2
+    #: The pinned Morse CLI (walrus/package.json).
+    morse_bin: str = "walrus/node_modules/.bin/morse"
+    #: After this many failed attempts an item moves to the spool's dead/.
+    evidence_max_attempts: int = 8
+
     # --- pricing / instrument ---
     #: Avellaneda–Stoikov inventory risk aversion.
     as_gamma: float = 0.1

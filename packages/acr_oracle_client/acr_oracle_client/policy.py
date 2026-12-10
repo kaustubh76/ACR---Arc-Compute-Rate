@@ -197,10 +197,25 @@ def decision_hash(record: dict) -> bytes:
     different hash, and a record that no longer matches its own hash is
     indistinguishable from one that was edited after the fact.
     """
-    canonical = json.dumps(
+    return decision_hash_of_canonical(canonical_record(record))
+
+
+#: The domain prefix of every decision hash. Python-only by design — see
+#: tests/test_decision_hash_contract.py for why no other language may hash it.
+DECISION_PREFIX = "acr.decision::"
+
+
+def canonical_record(record: dict) -> str:
+    """The exact string ``decision_hash`` hashes. Stored verbatim as evidence:
+    a verifier hashes THIS string, never a re-serialization of the record."""
+    return json.dumps(
         record, sort_keys=True, separators=(",", ":"), ensure_ascii=False, default=str
     )
-    return to_bytes32(f"acr.decision::{canonical}")
+
+
+def decision_hash_of_canonical(canonical: str) -> bytes:
+    """keccak256 of the prefix + an already-canonical record string."""
+    return to_bytes32(f"{DECISION_PREFIX}{canonical}")
 
 
 def category_id(name: str) -> bytes:
@@ -232,6 +247,9 @@ class PolicyClient:
         self.agent_signer = agent_signer or build_role_signer("taker", s)
         self.owner_signer = owner_signer or build_role_signer("owner", s)
         self._w3 = None
+        #: Where each payment's decision record is written for the Walrus
+        #: worker (acr_oracle_client.evidence_spool). Empty = off, the default.
+        self.evidence_spool_dir: str = str(getattr(s, "evidence_spool_dir", "") or "")
         #: Cached once answered. A contract does not appear at an address later
         #: in the same process, and re-reading code before every payment would
         #: put an RPC round trip in front of the money.
@@ -410,6 +428,42 @@ class PolicyClient:
                 raise RuntimeError(f"policy tx reverted ({tx_hash})")
         return str(tx_hash)
 
+    def _send_decision(
+        self, fn, record: dict, *, spend_path: str, category: str, to: str,
+        amount_usdc, signer: Signer | None = None,
+    ) -> str:
+        """``_send`` for a payment, writing its decision record to the evidence
+        spool first (when configured) and noting the outcome after.
+
+        The record goes down BEFORE the money moves, so a crash between the
+        broadcast and the note still leaves something the worker can reconcile
+        against the chain. Spool failures never block the payment.
+        """
+        from . import evidence_spool
+
+        item = None
+        if self.evidence_spool_dir:
+            canonical = canonical_record(record)
+            who = signer or self.agent_signer
+            item = evidence_spool.write_decision_intent(
+                self.evidence_spool_dir,
+                decision_hash=decision_hash_of_canonical(canonical),
+                canonical=canonical,
+                wallet=str(self.wallet_address),
+                sender=str(getattr(who, "address", "")),
+                spend_path=spend_path,
+                category=category,
+                to=str(to),
+                amount_units=usdc_units(amount_usdc),
+            )
+        try:
+            tx = self._send(fn, signer=signer)
+        except Exception as exc:
+            evidence_spool.note_sent(self.evidence_spool_dir, item, error=repr(exc))
+            raise
+        evidence_spool.note_sent(self.evidence_spool_dir, item, tx=tx)
+        return tx
+
     # --- reads --------------------------------------------------------------
 
     def budget(self, category: str) -> dict | None:
@@ -566,7 +620,7 @@ class PolicyClient:
             usdc_units(amount_usdc),
             decision_hash(record),
         )
-        return self._send(fn)
+        return self._send_decision(fn, record, spend_path="spend", category=category, to=to, amount_usdc=amount_usdc)
 
     def spend_as_owner(self, category: str, to: str, amount_usdc, record: dict) -> str:
         """The owner paying an escalated obligation from their OWN wallet.
@@ -602,7 +656,7 @@ class PolicyClient:
             usdc_units(amount_usdc),
             decision_hash(record),
         )
-        return self._send(fn, signer=self.owner_signer)
+        return self._send_decision(fn, record, spend_path="spendAsOwner", category=category, to=to, amount_usdc=amount_usdc, signer=self.owner_signer)
 
     def sign_approval(
         self, category: str, to: str, amount_usdc, record: dict, deadline: int
@@ -695,4 +749,4 @@ class PolicyClient:
             r,
             s_,
         )
-        return self._send(fn)
+        return self._send_decision(fn, record, spend_path="spendApproved", category=category, to=to, amount_usdc=amount_usdc)

@@ -23,12 +23,12 @@ import logging
 import math
 import threading
 from collections import defaultdict, deque
+from dataclasses import dataclass
 
 import numpy as np
 from acr_core import ALL_INDEX_IDS, ACRPrint, get_settings, spec_for
 from acr_estimator import estimate_index
-from acr_estimator.cleaning import policy_hash
-from acr_estimator.pipeline import PrintDiagnostics
+from acr_estimator.pipeline import PrintDiagnostics, stamp_provenance
 from acr_instrument import AvellanedaStoikovMM, Position
 from acr_sim import SimConfig
 from acr_tape import SimSource, TapeSource
@@ -71,7 +71,39 @@ def default_source() -> TapeSource:
     )
 
 
+@dataclass(frozen=True)
+class RefreshInputs:
+    """Everything one fixing's estimate ran on, exactly as the estimator saw it.
+
+    The evidence producer (``scripts/proof_press.py``) turns this into the
+    bundle a verifier re-derives the print from. ``events`` is the slice the
+    estimator received, in that order, and ``attestations`` the list in that
+    order — order matters: the hedonic stage keeps the LAST attestation per
+    seller (``hedonic._seller_features``).
+    """
+
+    k: int
+    print_ts: float
+    step_s: float
+    window_s: float
+    lo: float
+    hi: float
+    i0: int
+    i1: int
+    n_windows: int
+    events: list
+    attestations: list
+    settings: object
+    prints: dict
+    diags: dict
+
+
 class PrintStore:
+    #: How many fixings' inputs to keep. The producer reads the one it just
+    #: refreshed; a few more cost nothing (they are references) and survive a
+    #: slow post.
+    INPUTS_KEPT = 4
+
     def __init__(
         self,
         source: TapeSource | None = None,
@@ -84,6 +116,8 @@ class PrintStore:
         self.latest: dict[str, ACRPrint] = {}
         self.diag: dict[str, PrintDiagnostics] = {}
         self.history: dict[str, deque[ACRPrint]] = defaultdict(lambda: deque(maxlen=history))
+        #: The last few fixings' inputs, keyed by print_ts (see RefreshInputs).
+        self.inputs: dict[float, RefreshInputs] = {}
         self.settings = get_settings()
         self.window_s = window_s
         self.step_s = step_s
@@ -181,26 +215,32 @@ class PrintStore:
             # The four v2 fields, attached HERE because the store is the only
             # component that knows both the settings the estimator ran under and
             # the window it ran over — and doing it here leaves estimate_index's
-            # signature (and the tests pinning it) untouched.
-            #
-            # The window is the NOMINAL one: `window_s` ending at the print's
-            # economic timestamp. The store's actual slice bounds are
-            # tape-relative and wrap the day, while the print timestamp is
-            # epoch-aligned, so publishing the raw slice as epoch bounds would
-            # be meaningless. This is a true statement about what the print
-            # claims to describe, not a claim about which events were used.
-            new_latest[iid] = p.model_copy(update={
-                "policy_hash": policy_hash(self.settings),
-                "window_start": print_ts - self.window_s,
-                "window_end": print_ts,
-            })
+            # signature (and the tests pinning it) untouched. The stamping
+            # itself lives in `stamp_provenance`, so the evidence verifier
+            # re-derives a print through the very same function. `p.ts` is
+            # `print_ts` (estimate_index was called with ts=print_ts).
+            new_latest[iid] = stamp_provenance(p, self.settings, self.window_s)
             new_diag[iid] = d
+
+        # WHAT THIS FIXING RAN ON, kept so the evidence producer can store it.
+        # References only (the window is a slice of a list the store already
+        # holds), so this costs nothing when nobody reads it. Keyed by
+        # print_ts, which fully determines the slice, so a reader that pairs a
+        # print with its inputs cannot pair it with another fixing's.
+        inputs = RefreshInputs(
+            k=k, print_ts=print_ts, step_s=self.step_s, window_s=self.window_s,
+            lo=lo, hi=hi, i0=i0 if self._ts.size else 0, i1=i1 if self._ts.size else 0,
+            n_windows=n_windows, events=window, attestations=self._attest or [],
+            settings=self.settings, prints=new_latest, diags=new_diag,
+        )
 
         with self._lock:  # copy-on-write swap; readers see old-or-new, never partial
             self.latest = {**self.latest, **new_latest}
             self.diag = {**self.diag, **new_diag}
             for iid, p in new_latest.items():
                 self.history[iid].append(p)
+            kept = {**self.inputs, print_ts: inputs}
+            self.inputs = dict(sorted(kept.items())[-self.INPUTS_KEPT:])
 
     def ensure(self) -> None:
         if not self.latest:
