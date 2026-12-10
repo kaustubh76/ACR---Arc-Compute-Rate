@@ -97,10 +97,21 @@ def ledger(w3, address: str):
     return w3.eth.contract(address=to_checksum_address(address), abi=LEDGER_ABI)
 
 
+#: Reads the client's ORACLE_V2 ABI does not carry.
+ORACLE_EXTRA_ABI = [
+    {"type": "function", "name": "isSigner", "stateMutability": "view",
+     "inputs": [{"name": "", "type": "address"}], "outputs": [{"name": "", "type": "bool"}]},
+    {"type": "function", "name": "owner", "stateMutability": "view",
+     "inputs": [], "outputs": [{"name": "", "type": "address"}]},
+]
+
+
 def oracle_contract(w3, address: str):
     from acr_oracle_client.client import ORACLE_V2
 
-    return w3.eth.contract(address=to_checksum_address(address), abi=ORACLE_V2.abi)
+    names = {e.get("name") for e in ORACLE_V2.abi}
+    extra = [e for e in ORACLE_EXTRA_ABI if e["name"] not in names]
+    return w3.eth.contract(address=to_checksum_address(address), abi=[*ORACLE_V2.abi, *extra])
 
 
 def entry_of(w3, ledger_address: str, subject: bytes) -> dict | None:
