@@ -1,0 +1,267 @@
+"""The worker's safety promises, against fakes: a paid upload is never repeated,
+a sent record is never blindly re-sent, a conflict is never overwritten, and a
+bundle our own verifier would fail never leaves the machine."""
+
+from __future__ import annotations
+
+import base64
+import hashlib
+import json
+import time
+from pathlib import Path
+
+import pytest
+from acr_evidence import worker
+from acr_evidence.walrus import bytes32_to_blob_id, parse_add_output
+from acr_oracle_client.evidence_spool import atomic_write
+
+ORACLE = "0x00000000000000000000000000000000000000aa"
+PAYLOAD = {"indexId": "0x01", "value": "5"}
+
+
+class FakeChain:
+    def __init__(self):
+        self.prints: dict = {}
+        self.entries: dict = {}
+        self.sent: list = []
+        self.status: dict = {}
+        self.gas = True
+
+    def find_print_payload(self, oracle, iid, ts):
+        return self.prints.get((iid, int(ts)))
+
+    def find_spent(self, wallet, dh, tx, at_wall):
+        return None
+
+    def entry(self, subject):
+        return self.entries.get(subject)
+
+    def send_record(self, kind, subjects, content_hash, blob_id, morse_ref):
+        tx = f"0xtx{len(self.sent)}"
+        self.sent.append((kind, list(subjects), content_hash, blob_id, morse_ref))
+        return tx
+
+    def receipt_status(self, tx):
+        return self.status.get(tx)
+
+    def gas_ok(self):
+        return self.gas
+
+    def mine(self, content_hash: str, blob: bytes):
+        """Apply every sent record, as a block would."""
+        for _kind, subjects, ch_, b, _ in self.sent:
+            for s in subjects:
+                self.entries.setdefault(s, {"contentHash": "0x" + ch_.hex(), "blobId": b})
+        for i in range(len(self.sent)):
+            self.status[f"0xtx{i}"] = 1
+
+
+class FakeMorse:
+    def __init__(self, code=0):
+        self.calls = 0
+        self.code = code
+        self.blobs: dict[str, bytes] = {}
+
+    def __call__(self, name, path, col, epochs):
+        self.calls += 1
+        if self.code:
+            return self.code, "", "boom"
+        raw = Path(path).read_bytes()
+        bid = base64.urlsafe_b64encode(hashlib.sha256(raw).digest()).rstrip(b"=").decode()
+        self.blobs[bid] = raw
+        return 0, json.dumps({"entryId": self.calls - 1, "blobId": bid, "blobObjectId": "0xb",
+                              "digest": "D", "viewUrl": "u"}), ""
+
+
+def make(tmp_path, *, morse=None, chain=None, selfcheck=(True, "exact"), balances=None):
+    morse = morse or FakeMorse()
+    chain = chain or FakeChain()
+    t = {"now": time.time()}
+    deps = worker.Deps(
+        spool=tmp_path, chain=chain, add_entry=morse,
+        fetch=lambda bid: morse.blobs[bid], selfcheck=lambda p, ids: selfcheck,
+        balances=lambda: balances if balances is not None else {"SUI": 9, "WAL": 9},
+        publication="0xpub", now=lambda: t["now"],
+    )
+    return deps, morse, chain, t
+
+
+def spool_print(deps, ts=3600, payloads=None):
+    d = worker.dirs(deps.spool)["items"] / f"print-{ts}"
+    atomic_write(d / "bundle.json", b'{"schema":"x","n":' + str(ts).encode() + b"}")
+    atomic_write(d / "intent.json", json.dumps({
+        "kind": "print", "print_ts": ts, "oracle": ORACLE, "chain_id": 5042002,
+        "payloads": payloads or {"ACR-INF": PAYLOAD}, "at_wall": deps.now()}).encode())
+    return d
+
+
+def test_happy_path_records_once_and_moves_to_done(tmp_path):
+    deps, morse, chain, _ = make(tmp_path)
+    spool_print(deps)
+    chain.prints[("ACR-INF", 3600)] = PAYLOAD
+    worker.run_once(deps)  # -> sends the record tx, waits for it
+    assert len(chain.sent) == 1 and morse.calls == 1
+    chain.mine(None, None)
+    worker.run_once(deps)
+    st = worker.status(tmp_path)
+    assert st["live"] == 0 and st["done"] == 1 and st["dead"] == {}
+    rec = json.loads((tmp_path / "done" / "print-3600" / "record.json").read_text())
+    assert rec["morse_ref"] == "morse:testnet:0xpub/prints/0"
+
+
+def test_waits_quietly_until_the_print_is_on_chain(tmp_path):
+    deps, morse, chain, _ = make(tmp_path)
+    spool_print(deps)
+    assert worker.run_once(deps)["print-3600"] == "waiting:not-on-chain"
+    assert morse.calls == 0 and worker.attempts(tmp_path / "items" / "print-3600") == []
+
+
+def test_a_print_that_never_lands_is_dead_not_uploaded(tmp_path):
+    deps, morse, chain, t = make(tmp_path)
+    spool_print(deps)
+    t["now"] += worker.NEVER_POSTED_AFTER_S + 1
+    assert worker.run_once(deps)["print-3600"] == "dead:never-posted"
+    assert morse.calls == 0
+
+
+def test_something_else_on_chain_at_this_fixing_is_not_ours_to_record(tmp_path):
+    deps, morse, chain, _ = make(tmp_path)
+    spool_print(deps)
+    chain.prints[("ACR-INF", 3600)] = {**PAYLOAD, "value": "6"}
+    assert worker.run_once(deps)["print-3600"] == "dead:onchain-differs"
+    assert morse.calls == 0 and chain.sent == []
+
+
+def test_a_nonreproducible_bundle_never_leaves_the_machine(tmp_path):
+    deps, morse, chain, _ = make(tmp_path, selfcheck=(False, '{"diff": "value"}'))
+    spool_print(deps)
+    chain.prints[("ACR-INF", 3600)] = PAYLOAD
+    assert worker.run_once(deps)["print-3600"] == "dead:nonreproducible"
+    assert morse.calls == 0 and chain.sent == []
+
+
+def test_a_paid_upload_is_never_repeated_even_if_its_output_cannot_be_read(tmp_path):
+    deps, morse, chain, _ = make(tmp_path)
+    d = spool_print(deps)
+    chain.prints[("ACR-INF", 3600)] = PAYLOAD
+    real = morse.__call__
+
+    def garbled(*a):
+        code, out, err = real(*a)
+        return code, "Uploading… not json", err
+
+    deps.add_entry = garbled
+    r = worker.run_once(deps)["print-3600"]
+    assert r.startswith("parked:unparsed-upload")
+    for _ in range(3):
+        worker.run_once(deps)
+    assert morse.calls == 1, "a second paid upload"
+    assert worker.stage(d) == "upload-unparsed"
+
+
+def test_low_walrus_balance_pauses_without_burning_attempts(tmp_path):
+    deps, morse, chain, _ = make(tmp_path, balances={"SUI": 1.0, "WAL": 0.0})
+    d = spool_print(deps)
+    chain.prints[("ACR-INF", 3600)] = PAYLOAD
+    assert worker.run_once(deps)["print-3600"].startswith("paused:low-balance")
+    assert morse.calls == 0 and worker.attempts(d) == []
+
+
+def test_unknown_balance_does_not_block(tmp_path):
+    deps, morse, chain, _ = make(tmp_path)
+    deps.balances = lambda: None
+    spool_print(deps)
+    chain.prints[("ACR-INF", 3600)] = PAYLOAD
+    worker.run_once(deps)
+    assert morse.calls == 1
+
+
+def test_morse_auth_failure_halts_and_network_failure_retries(tmp_path):
+    deps, morse, chain, _ = make(tmp_path, morse=FakeMorse(code=4))
+    spool_print(deps)
+    chain.prints[("ACR-INF", 3600)] = PAYLOAD
+    assert worker.run_once(deps)["print-3600"].startswith("halt")
+
+    deps2, morse2, chain2, t = make(tmp_path / "b", morse=FakeMorse(code=5))
+    d = spool_print(deps2)
+    chain2.prints[("ACR-INF", 3600)] = PAYLOAD
+    assert worker.run_once(deps2)["print-3600"] == "retry:upload"
+    assert not worker.ready(d, t["now"]), "backoff must hold the next attempt"
+    for _ in range(deps2.max_attempts + 2):
+        t["now"] += 4000
+        worker.run_once(deps2)
+    assert worker.status(tmp_path / "b")["dead"] == {"print-3600": "upload-failed"}
+
+
+def test_a_sent_record_is_rechecked_before_any_resend(tmp_path):
+    deps, morse, chain, t = make(tmp_path)
+    spool_print(deps)
+    chain.prints[("ACR-INF", 3600)] = PAYLOAD
+    worker.run_once(deps)
+    assert len(chain.sent) == 1
+    for _ in range(3):  # receipt unknown, within the resend window
+        assert worker.run_once(deps)["print-3600"] == "waiting:record-tx"
+    assert len(chain.sent) == 1, "re-sent while the first was still in flight"
+    t["now"] += worker.RECORD_RESEND_AFTER_S + 1  # vanished: safe to resend (write-once ledger)
+    worker.run_once(deps)
+    assert len(chain.sent) == 2
+
+
+def test_an_existing_matching_record_is_adopted_not_resent(tmp_path):
+    from acr_evidence.chain import print_subject
+
+    deps, morse, chain, _ = make(tmp_path)
+    d = spool_print(deps)
+    chain.prints[("ACR-INF", 3600)] = PAYLOAD
+    content = "0x" + hashlib.sha256((d / "bundle.json").read_bytes()).hexdigest()
+    chain.entries[print_subject(ORACLE, "ACR-INF", 3600)] = {"contentHash": content, "blobId": b""}
+    worker.run_once(deps)
+    assert chain.sent == []
+    assert worker.status(tmp_path)["done"] == 1
+
+
+def test_a_conflicting_record_is_never_overwritten(tmp_path):
+    from acr_evidence.chain import print_subject
+
+    deps, morse, chain, _ = make(tmp_path)
+    spool_print(deps)
+    chain.prints[("ACR-INF", 3600)] = PAYLOAD
+    chain.entries[print_subject(ORACLE, "ACR-INF", 3600)] = {"contentHash": "0x" + "ee" * 32,
+                                                            "blobId": b""}
+    assert worker.run_once(deps)["print-3600"] == "dead:conflict"
+    assert chain.sent == []
+
+
+def test_a_readback_that_differs_is_dead(tmp_path):
+    deps, morse, chain, _ = make(tmp_path)
+    spool_print(deps)
+    chain.prints[("ACR-INF", 3600)] = PAYLOAD
+    deps.fetch = lambda bid: b"something else"
+    assert worker.run_once(deps)["print-3600"] == "dead:readback-mismatch"
+    assert chain.sent == []
+
+
+def test_only_the_indices_that_landed_are_recorded(tmp_path):
+    deps, morse, chain, t = make(tmp_path)
+    spool_print(deps, payloads={"ACR-INF": PAYLOAD, "ACR-GPU": PAYLOAD})
+    chain.prints[("ACR-INF", 3600)] = PAYLOAD
+    assert worker.run_once(deps)["print-3600"] == "waiting:partial"
+    t["now"] += worker.NEVER_POSTED_AFTER_S + 1
+    worker.run_once(deps)
+    assert len(chain.sent) == 1 and len(chain.sent[0][1]) == 1
+
+
+def test_blob_id_round_trip_and_the_cli_output_parser():
+    raw = bytes(range(32))
+    assert len(bytes32_to_blob_id(raw)) == 43
+    from acr_evidence.walrus import blob_id_to_bytes32
+
+    assert blob_id_to_bytes32(bytes32_to_blob_id(raw)) == raw
+    out = json.dumps({"digest": "8Xk", "gasUsedMist": "123", "entryId": 7, "revisionId": 0,
+                      "blobObjectId": "0x" + "cd" * 32, "blobId": bytes32_to_blob_id(raw),
+                      "viewUrl": "https://aggregator.walrus-testnet.walrus.space/v1/blobs/x"})
+    r = parse_add_output(out)
+    assert (r.entry_id, r.blob_id) == (7, bytes32_to_blob_id(raw))
+    assert parse_add_output("Uploading 10 bytes\n" + out).entry_id == 7
+    with pytest.raises(json.JSONDecodeError):
+        parse_add_output("no json here")

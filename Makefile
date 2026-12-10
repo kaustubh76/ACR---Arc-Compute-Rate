@@ -1,4 +1,4 @@
-.PHONY: deploy-mainnet-dry deploy-mainnet verify-mainnet prove-human world-probe world-enroll world-golive verify-loop help setup test test-py golden golden-check anchors-fetch anchors-report anchors-check evalset evalset-check rate rate-bless test-contracts test-agent test-terminal pipeline demo demo-agent demo-full eval eval-gate openapi-doc openapi-doc-check ci snapshot api terminal agent agent-live interop build-contracts anvil onchain deploy-testnet-dry deploy-testnet deploy-mirror-dry deploy-mirror deploy-humanid-dry deploy-humanid deploy-oracle-v2-dry deploy-oracle-v2 backfill-oracle-v2 verify-testnet post-once attest-once seed-sellers mirror-receipts resolve-humans recompute futures-roll futures-settle futures-withdraw futures-collateralize aomi-live verify-live verify-live-testnet verify-claims x402-capture wallet-settle-probe desk-preflight desk-e2e desk-evidence tape-audit lint glossary-check diagram diagram-preview clean graph-abis graph-install graph-codegen graph-build graph-test graph-deploy circle-check circle-login buyer-key circle-wallet circle-fund circle-deposit circle-balance gateway-deposit gateway-balance skills-install verify-operator sandbox-decisions sandbox-decisions-check archive-decisions archive-decisions-check ledger operator-run float-local float-abi float-bench float-navsync float-usyc-sim float-sauce float-sweep float-tape float-keeper float-agents float-policy float-verify float-diagram studio-pull studio-pull-apply test-float rehearse-float
+.PHONY: deploy-mainnet-dry deploy-mainnet verify-mainnet prove-human world-probe world-enroll world-golive verify-loop help setup test test-py golden golden-check anchors-fetch anchors-report anchors-check evalset evalset-check rate rate-bless test-contracts test-agent test-terminal pipeline demo demo-agent demo-full eval eval-gate openapi-doc openapi-doc-check ci snapshot api terminal agent agent-live interop build-contracts anvil onchain deploy-testnet-dry deploy-testnet deploy-mirror-dry deploy-mirror deploy-humanid-dry deploy-humanid deploy-oracle-v2-dry deploy-oracle-v2 backfill-oracle-v2 verify-testnet post-once attest-once seed-sellers mirror-receipts resolve-humans recompute futures-roll futures-settle futures-withdraw futures-collateralize aomi-live verify-live verify-live-testnet verify-claims x402-capture wallet-settle-probe desk-preflight desk-e2e desk-evidence tape-audit lint glossary-check diagram diagram-preview clean graph-abis graph-install graph-codegen graph-build graph-test graph-deploy circle-check circle-login buyer-key circle-wallet circle-fund circle-deposit circle-balance gateway-deposit gateway-balance skills-install verify-operator sandbox-decisions sandbox-decisions-check archive-decisions archive-decisions-check ledger operator-run float-local float-abi float-bench float-navsync float-usyc-sim float-sauce float-sweep float-tape float-keeper float-agents float-policy float-verify float-diagram studio-pull studio-pull-apply test-float rehearse-float walrus-setup deploy-proof-dry deploy-proof proof-press proof-press-once walrus-worker walrus-status verify-walrus verify-walrus-tamper walrus-coverage test-proof
 
 help:
 	@echo "ACR — The Arc Compute Rate"
@@ -995,3 +995,49 @@ rate:
 # stated reason is a number whose provenance died with the shell that made it.
 rate-bless:
 	uv run python scripts/rate.py --bless "$(NOTE)"
+
+
+# --- Proof-of-Print: every proof-oracle print re-derivable from bytes on Walrus ---
+# The producer and worker run LOCALLY against Arc testnet with ONE key (the
+# evidence key in ~/.acr-proof/env), never inside the press: see
+# scripts/proof_press.py. Verification needs no key at all.
+PROOF_ENV ?= $(HOME)/.acr-proof/env
+PROOF_SPOOL ?= $(HOME)/.acr-proof/spool
+
+walrus-setup:
+	cd walrus && npm ci --no-fund --no-audit
+	@walrus/node_modules/.bin/morse --version
+
+deploy-proof-dry:
+	@test -n "$(DEPLOYER_PRIVATE_KEY)" || { echo "DEPLOYER_PRIVATE_KEY not set — export the evidence key first"; exit 1; }
+	@cd contracts && forge script script/DeployProof.s.sol --rpc-url $(ACR_ARC_RPC_URL) --private-key $(DEPLOYER_PRIVATE_KEY)
+
+deploy-proof:
+	@test -n "$(DEPLOYER_PRIVATE_KEY)" || { echo "DEPLOYER_PRIVATE_KEY not set — export the evidence key first"; exit 1; }
+	@cd contracts && forge script script/DeployProof.s.sol --rpc-url $(ACR_ARC_RPC_URL) --private-key $(DEPLOYER_PRIVATE_KEY) --broadcast
+
+proof-press-once:
+	env -i HOME=$(HOME) PATH=$(PATH) ACR_PROOF_ORACLE_ADDRESS=$(ACR_PROOF_ORACLE_ADDRESS) uv run python scripts/proof_press.py --once --env-file $(PROOF_ENV) --spool $(PROOF_SPOOL)
+
+proof-press:
+	env -i HOME=$(HOME) PATH=$(PATH) ACR_PROOF_ORACLE_ADDRESS=$(ACR_PROOF_ORACLE_ADDRESS) uv run python scripts/proof_press.py --loop --env-file $(PROOF_ENV) --spool $(PROOF_SPOOL)
+
+walrus-worker:
+	env -i HOME=$(HOME) PATH=$(PATH) uv run python scripts/walrus_worker.py --loop --env-file $(PROOF_ENV) --spool $(PROOF_SPOOL)
+
+walrus-status:
+	uv run python scripts/walrus_worker.py --status --spool $(PROOF_SPOOL)
+
+verify-walrus:
+	uv run python scripts/verify_walrus.py print --latest --index $(or $(INDEX),ACR-INF)
+
+verify-walrus-tamper:
+	uv run python scripts/verify_walrus.py print --latest --index $(or $(INDEX),ACR-INF) --tamper
+
+walrus-coverage:
+	uv run python scripts/verify_walrus.py coverage
+
+# The whole loop on a local anvil (real contracts, real worker, a stand-in Walrus).
+# Point ACR_TEST_RPC at an anvil YOU started — never a peer's 8545.
+test-proof:
+	uv run pytest packages/acr_evidence/tests packages/acr_oracle_client/tests/test_evidence_spool.py -q -p no:cacheprovider --import-mode=importlib
