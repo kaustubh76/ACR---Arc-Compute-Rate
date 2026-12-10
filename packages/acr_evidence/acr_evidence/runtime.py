@@ -92,6 +92,12 @@ def run_selfcheck(bundle_path: Path, index_ids: list[str]) -> tuple[bool, str]:
     return r.returncode == 0, (r.stdout.strip() or r.stderr.strip())[-2000:]
 
 
+def _relay(v: str) -> str:
+    """The relay flag for Morse: on ("auto") unless the env says "none"/"off"."""
+    v = (v or "").strip()
+    return "" if v.lower() in ("", "none", "off", "direct") else v
+
+
 def build_deps(settings, env: dict, spool: Path) -> tuple[Deps, ArcPort]:
     """Deps from settings + the private env file (keys never via ACRSettings dumps)."""
     from .worker import Deps
@@ -100,7 +106,8 @@ def build_deps(settings, env: dict, spool: Path) -> tuple[Deps, ArcPort]:
                    env.get("ACR_EVIDENCE_PRIVATE_KEY"))
     pub = env.get("MORSE_PUBLICATION", "")
     morse = MorseCLI(settings.morse_bin, network=env.get("MORSE_NETWORK", "testnet"),
-                     publication=pub, private_key=env.get("MORSE_PRIVATE_KEY", ""))
+                     publication=pub, private_key=env.get("MORSE_PRIVATE_KEY", ""),
+                     upload_relay=_relay(env.get("MORSE_WALRUS_UPLOAD_RELAY", "auto")))
     aggs = [a.strip() for a in settings.walrus_aggregator_urls.split(",") if a.strip()]
     sui_addr = env.get("ACR_WALRUS_SUI_ADDRESS") or settings.walrus_sui_address
 

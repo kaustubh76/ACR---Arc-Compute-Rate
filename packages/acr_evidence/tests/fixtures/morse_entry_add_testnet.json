@@ -1,0 +1,10 @@
+{
+  "network": "testnet",
+  "digest": "eN6se1RBLBcTRyhhDhTiRhEYK5VeY6DfRssCWffjgXE",
+  "gasUsedMist": "3637879",
+  "entryId": 0,
+  "revisionId": 0,
+  "blobObjectId": "0xf77d317b8bb2f850e7a38534c2e63f98fcef84b084fc8ac7c074cfa727cb9867",
+  "blobId": "XPupXD8JFgxCCKueYkmxuuiZSE6yTy44k66W-w1xQs0",
+  "viewUrl": "https://aggregator.walrus-testnet.walrus.space/v1/blobs/XPupXD8JFgxCCKueYkmxuuiZSE6yTy44k66W-w1xQs0"
+}

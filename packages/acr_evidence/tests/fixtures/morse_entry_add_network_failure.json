@@ -1,0 +1,7 @@
+{
+  "error": {
+    "title": "Network issue",
+    "description": "Walrus call failed: Too many failures while writing blob XPupXD8JFgxCCKueYkmxuuiZSE6yTy44k66W-w1xQs0 to nodes (walrus.startBlobUpload)",
+    "exitCode": 5
+  }
+}

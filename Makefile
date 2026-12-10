@@ -1017,13 +1017,13 @@ deploy-proof:
 	@cd contracts && forge script script/DeployProof.s.sol --rpc-url $(ACR_ARC_RPC_URL) --private-key $(DEPLOYER_PRIVATE_KEY) --broadcast
 
 proof-press-once:
-	env -i HOME=$(HOME) PATH=$(PATH) ACR_PROOF_ORACLE_ADDRESS=$(ACR_PROOF_ORACLE_ADDRESS) uv run python scripts/proof_press.py --once --env-file $(PROOF_ENV) --spool $(PROOF_SPOOL)
+	env -i HOME="$(HOME)" PATH="$(PATH)" ACR_PROOF_ORACLE_ADDRESS=$(ACR_PROOF_ORACLE_ADDRESS) uv run python scripts/proof_press.py --once --env-file $(PROOF_ENV) --spool $(PROOF_SPOOL)
 
 proof-press:
-	env -i HOME=$(HOME) PATH=$(PATH) ACR_PROOF_ORACLE_ADDRESS=$(ACR_PROOF_ORACLE_ADDRESS) uv run python scripts/proof_press.py --loop --env-file $(PROOF_ENV) --spool $(PROOF_SPOOL)
+	env -i HOME="$(HOME)" PATH="$(PATH)" ACR_PROOF_ORACLE_ADDRESS=$(ACR_PROOF_ORACLE_ADDRESS) uv run python scripts/proof_press.py --loop --env-file $(PROOF_ENV) --spool $(PROOF_SPOOL)
 
 walrus-worker:
-	env -i HOME=$(HOME) PATH=$(PATH) uv run python scripts/walrus_worker.py --loop --env-file $(PROOF_ENV) --spool $(PROOF_SPOOL)
+	env -i HOME="$(HOME)" PATH="$(PATH)" uv run python scripts/walrus_worker.py --loop --env-file $(PROOF_ENV) --spool $(PROOF_SPOOL)
 
 walrus-status:
 	uv run python scripts/walrus_worker.py --status --spool $(PROOF_SPOOL)

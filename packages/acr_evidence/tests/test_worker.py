@@ -265,3 +265,40 @@ def test_blob_id_round_trip_and_the_cli_output_parser():
     assert parse_add_output("Uploading 10 bytes\n" + out).entry_id == 7
     with pytest.raises(json.JSONDecodeError):
         parse_add_output("no json here")
+
+
+FIXTURES = Path(__file__).parent / "fixtures"
+
+
+def test_the_real_testnet_morse_output_parses():
+    """Captured from the first live upload (Morse 0.14.0, 10 Dec 2026): entry 0
+    of acr-proof-of-print/prints, the blob the EvidenceLedger recorded."""
+    from acr_evidence.walrus import blob_id_to_bytes32
+
+    r = parse_add_output((FIXTURES / "morse_entry_add_testnet.json").read_text())
+    assert r.entry_id == 0
+    assert r.blob_id == "XPupXD8JFgxCCKueYkmxuuiZSE6yTy44k66W-w1xQs0"
+    assert r.view_url.endswith("/v1/blobs/" + r.blob_id)
+    assert bytes32_to_blob_id(blob_id_to_bytes32(r.blob_id)) == r.blob_id
+
+
+def test_the_real_node_write_failure_is_retryable_not_dead():
+    """The direct fan-out failure seen live: exit 5 must back off and retry."""
+    from acr_evidence.walrus import MorseError
+
+    err = json.loads((FIXTURES / "morse_entry_add_network_failure.json").read_text())["error"]
+    e = MorseError(err["exitCode"], err["description"])
+    assert e.retryable and not e.halt
+
+
+def test_morse_goes_through_the_upload_relay_by_default(tmp_path):
+    from acr_evidence.runtime import _relay
+    from acr_evidence.walrus import MorseCLI
+
+    fake = tmp_path / "morse"
+    fake.write_text('#!/bin/sh\necho "$@"\n')
+    fake.chmod(0o755)
+    _, out, _ = MorseCLI(str(fake), publication="p", private_key="k",
+                         upload_relay=_relay("auto")).run("entry", "add", "x")
+    assert out.split()[:7] == ["--json", "-q", "--yes", "--network", "testnet", "--upload-relay", "auto"]
+    assert _relay("none") == "" and _relay("") == ""

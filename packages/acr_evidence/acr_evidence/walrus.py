@@ -97,8 +97,13 @@ def parse_add_output(stdout: str) -> MorseResult:
 
 class MorseCLI:
     def __init__(self, bin_path: str, *, network: str = "testnet", publication: str,
-                 private_key: str, timeout_s: float = 300.0):
+                 private_key: str, timeout_s: float = 300.0, upload_relay: str = ""):
         self.bin = bin_path
+        # "auto" = the network's canonical Walrus upload relay (testnet tip: a
+        # flat 105 MIST). Without it the SDK writes slivers to every storage
+        # node itself, and from a laptop that failed AFTER the blob was
+        # registered and paid for ("Too many failures while writing blob").
+        self.upload_relay = upload_relay
         self.network = network
         self.publication = publication
         self._key = private_key
@@ -111,7 +116,8 @@ class MorseCLI:
         return env
 
     def run(self, *args: str, timeout_s: float | None = None) -> tuple[int, str, str]:
-        cmd = [self.bin, "--json", "-q", "--yes", "--network", self.network, *args]
+        relay = ["--upload-relay", self.upload_relay] if self.upload_relay else []
+        cmd = [self.bin, "--json", "-q", "--yes", "--network", self.network, *relay, *args]
         try:
             r = subprocess.run(cmd, capture_output=True, text=True, env=self._env(),
                                timeout=timeout_s or self.timeout_s)
