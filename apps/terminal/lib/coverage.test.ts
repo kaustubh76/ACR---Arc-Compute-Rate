@@ -136,6 +136,8 @@ const REQUIRED_COVERAGE: Record<string, number> = {
   // a floor under actual is a floor that cannot fail, and these four landed
   // together so there is no excuse for carrying slack in any of them.
   "app/float/view.tsx": 26, // four honest states, the hero, the money path's caption and the three doors
+  "app/proof/view.tsx": 42, // the head, both tables in both registers, every honest state and the re-run note
+  "components/proof/ProofWalk.tsx": 31, // six rung titles per kind, each state's words, the verdicts and the forge control
   "components/float/Ladder.tsx": 73, // measured: twelve rung names, twelve state words, twelve "what it checks" branches, the rail, the readout, the controls, the presets and the fork
   "components/float/VaultMeter.tsx": 19, // measured: three sleeve labels, the total, both banners, the draw slider across all three tiers, and the venue share
   "components/float/MoneyPath.tsx": 13, // measured: the diagram's nouns are register-neutral by necessity, so the five-beat log and the caption carry it
@@ -192,6 +194,8 @@ const EXEMPT: Record<string, string> = {
   "app/float/approve/page.tsx": "metadata only — the client hook owns the queue, like /ops",
   "app/float/approve/loading.tsx": "skeleton",
   "app/float/join/page.tsx": "metadata only — the client component owns the whole sequence, like /float/approve",
+  "app/proof/page.tsx": "metadata only: the reader's browser reads every number, so the server renders none",
+  "app/proof/loading.tsx": "skeleton",
   "app/float/page.tsx": "metadata only — the client hooks own every number, like /float/approve",
   "app/float/loading.tsx": "skeleton",
   // A WebGL scene carries no copy a reader can be served in two registers:
