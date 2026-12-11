@@ -177,9 +177,19 @@ def cmd_all(args) -> int:
         show(r, title=f"{r.kind} {r.facts.get('index_id', '')} {r.facts.get('ts', r.facts.get('decision_hash', ''))}")
     n_p = sum(len(v) for v in fixings.values())
     ok_p = sum(1 for v in fixings.values() for r in v if r.result == "EXACT")
+    drift_p = sum(1 for v in fixings.values() for r in v if r.result == "DRIFT")
     ok_d = sum(1 for r in payments if r.result == "EXACT")
     cov = coverage(ctx, net["index_ids"])
-    print(f"\n{B}prints {ok_p}/{n_p} EXACT{X} across {len([t for t in fixings if t >= 0])} fixing(s)"
+    # On a different BLAS every print is DRIFT (measured on Linux arm64 and
+    # amd64, 2026-12-11: at most 5.0e-15 relative, 200x inside the bound), so
+    # "0/12 EXACT" alone would read as a failure to exactly the reader who ran it.
+    if drift_p:
+        print(f"\n{Y}{drift_p} print(s) reproduce to within 1e-12 but not bit for bit: this machine's"
+              f" numeric stack differs from the producer's (see the 'same code and numeric stack' check)."
+              f" Bit-exact needs the producer's platform; a forgery moves a value by far more.{X}")
+    print(f"\n{B}prints {ok_p}/{n_p} EXACT{X}"
+          + (f" {Y}+ {drift_p} DRIFT{X}" if drift_p else "")
+          + f" across {len([t for t in fixings if t >= 0])} fixing(s)"
           f"{' (a sample of ' + str(args.sample) + ')' if args.sample else ''};  "
           f"{B}payments {ok_d}/{len(payments)} EXACT{X};  "
           f"oracle coverage {cov['recorded']}/{cov['total']} recorded"
