@@ -339,3 +339,34 @@ def test_verify_all_checks_every_subject_and_catches_a_stray_one(env, recorded):
     assert len(bad) == 1 and bad[0].result == "BUNDLE_INVALID", [(r.subject, r.result) for r in reps]
     assert worst_exit(reps) == 1
     assert all(r.result == "EXACT" for r in reps if r is not bad[0])
+
+
+def test_the_bulk_reads_answer_exactly_what_the_single_reads_do(env, recorded):
+    """`all` reads the ledger and the oracle's histories through Multicall3
+    where the chain has one, and call by call where it does not (a bare anvil).
+    Both paths must return the same entries and prints, and verdicts that do
+    not depend on which path read them. Multicall3 is installed here from its
+    canonical runtime bytecode, byte-identical on Arc testnet and Ethereum."""
+    from pathlib import Path
+
+    from acr_evidence import chain as ch
+    from acr_evidence.verify import read_view, verify_all
+
+    _ts, ids, _ = recorded
+    w3, ctx = env["w3"], _ctx(env)
+    assert ch.multicall(w3, []) is None, "this anvil already has a Multicall3"
+    slow = read_view(ctx, list(ids))
+
+    code = (Path(__file__).parent / "fixtures" / "multicall3_runtime.hex").read_text().strip()
+    w3.provider.make_request("anvil_setCode", [ch.MULTICALL3, code])
+    try:
+        assert ch.multicall(w3, []) == [], "Multicall3 did not install"
+        fast = read_view(ctx, list(ids))
+        assert fast.entries == slow.entries
+        assert fast.histories == slow.histories
+        assert sum(len(h) for h in fast.histories.values()) >= len(ids)
+        by_slow = {r.subject: r.result for r in verify_all(ctx, view=slow)}
+        by_fast = {r.subject: r.result for r in verify_all(ctx, view=fast)}
+        assert by_slow and by_slow == by_fast
+    finally:
+        w3.provider.make_request("anvil_setCode", [ch.MULTICALL3, "0x"])

@@ -140,11 +140,14 @@ def cmd_coverage(args) -> int:
 
 
 def cmd_all(args) -> int:
-    from acr_evidence.verify import coverage, verify_all, worst_exit
+    from acr_evidence.verify import coverage, read_view, verify_all, worst_exit
 
     ctx, net = ctx_from(args)
     print(f"{B}ACR Proof-of-Print: everything on EvidenceLedger {ctx.ledger}{X}")
-    reports = verify_all(ctx, sample=args.sample, seed=args.seed,
+    # The ledger and the oracle's histories, read once in bulk and shared by
+    # the checks and by coverage: a few Multicall3 calls, not hundreds.
+    view = read_view(ctx, net["index_ids"])
+    reports = verify_all(ctx, sample=args.sample, seed=args.seed, view=view,
                          progress=(lambda m: print(f"  {D}{m}{X}", flush=True)) if args.progress else None,
                          refs_from_block=net.get("ledger_deploy_block") if ctx.ledger == net.get("evidence_ledger") else None)
     fixings: dict[int, list] = {}
@@ -179,7 +182,7 @@ def cmd_all(args) -> int:
     ok_p = sum(1 for v in fixings.values() for r in v if r.result == "EXACT")
     drift_p = sum(1 for v in fixings.values() for r in v if r.result == "DRIFT")
     ok_d = sum(1 for r in payments if r.result == "EXACT")
-    cov = coverage(ctx, net["index_ids"])
+    cov = coverage(ctx, net["index_ids"], view=view)
     # On a different BLAS every print is DRIFT (measured on Linux arm64 and
     # amd64, 2026-12-11: at most 5.0e-15 relative, 200x inside the bound), so
     # "0/12 EXACT" alone would read as a failure to exactly the reader who ran it.

@@ -397,8 +397,40 @@ def worst_exit(reports: list[Report]) -> int:
     return 0
 
 
+@dataclass
+class LedgerView:
+    """The ledger and the oracle's histories, read once in bulk (Multicall3).
+
+    `all` used to read them one call at a time: a subjectAt and an entryOf per
+    entry, a binary search per print, then the whole history again for
+    coverage. On 16 fixings that was ~280 of its 308 seconds."""
+    entries: list
+    histories: dict
+
+
+def read_view(ctx: Ctx, index_ids: list[str]) -> LedgerView:
+    return LedgerView(entries=ch.ledger_entries(ctx.w3, ctx.ledger),
+                      histories=ch.histories(ctx.w3, ctx.oracle, index_ids))
+
+
+def _prefetch(blob_ids: list[str], aggregators: list[str], workers: int = 4) -> dict:
+    """Each blob's bytes, or the Unavailable it raised, fetched a few at a time.
+    I/O only: every recompute still runs serially, on the pinned stack."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    def one(bid):
+        try:
+            return bid, fetch_blob(bid, aggregators)
+        except Unavailable as exc:
+            return bid, exc
+
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        return dict(pool.map(one, blob_ids))
+
+
 def verify_all(ctx: Ctx, *, sample: int | None = None, seed: int | None = None,
-               progress=None, refs_from_block: int | None = None) -> list[Report]:
+               progress=None, refs_from_block: int | None = None,
+               view: LedgerView | None = None) -> list[Report]:
     """Every subject the EvidenceLedger holds, checked from its Walrus bytes.
 
     Entries are grouped by blob so each bundle is fetched once: a fixing's three
@@ -411,12 +443,10 @@ def verify_all(ctx: Ctx, *, sample: int | None = None, seed: int | None = None,
     """
     import random
 
-    led = ch.ledger(ctx.w3, ctx.ledger)
-    n = int(led.functions.count().call())
+    entries = view.entries if view is not None else ch.ledger_entries(ctx.w3, ctx.ledger)
+    hist = view.histories if view is not None else {}
     groups: dict[tuple, list[tuple[bytes, dict]]] = {}
-    for i in range(n):
-        subj = bytes(led.functions.subjectAt(i).call())
-        e = ch.entry_of(ctx.w3, ctx.ledger, subj)
+    for subj, e in entries:
         if e is not None:
             groups.setdefault((e["blobId"], e["contentHash"], e["kind"]), []).append((subj, e))
     refs = ch.morse_refs(ctx.w3, ctx.ledger, refs_from_block) if refs_from_block is not None else {}
@@ -426,15 +456,16 @@ def verify_all(ctx: Ctx, *, sample: int | None = None, seed: int | None = None,
         keep = set(random.Random(seed).sample(prints, sample))
         keys = [k for k in keys if k[2] != 1 or k in keep]
     out: list[Report] = []
+    fetched = _prefetch([bytes32_to_blob_id(k[0]) for k in keys], ctx.aggregators)
     for blob, content_hash, kind in keys:
         members = groups[(blob, content_hash, kind)]
         blob_id = bytes32_to_blob_id(blob)
         url = f"{ctx.aggregators[0].rstrip('/')}/v1/blobs/{blob_id}"
         if progress:
             progress(f"{'fixing' if kind == 1 else 'payment'} blob {blob_id}")
-        try:
-            raw = fetch_blob(blob_id, ctx.aggregators)
-        except Unavailable as exc:
+        raw = fetched[blob_id]
+        if isinstance(raw, Unavailable):
+            exc = raw
             for subj, _e in members:
                 r = Report("print" if kind == 1 else "decision", "0x" + subj.hex())
                 r.facts.update({"blob_id": blob_id, "walrus_url": url})
@@ -474,7 +505,8 @@ def verify_all(ctx: Ctx, *, sample: int | None = None, seed: int | None = None,
             if what[0] == "print":
                 _, iid, ts = what
                 r.facts.update({"index_id": iid, "ts": ts, "oracle": ctx.oracle})
-                onchain = ch.find_print(ctx.w3, ctx.oracle, iid, ts)
+                onchain = (hist[iid].get(ts) if iid in hist
+                           else ch.find_print(ctx.w3, ctx.oracle, iid, ts))
                 out.append(check_print_bundle(r, ctx, raw, content_hash, iid, ts, onchain))
             else:
                 _, wallet, dh = what
@@ -489,19 +521,20 @@ def verify_all(ctx: Ctx, *, sample: int | None = None, seed: int | None = None,
 # --- coverage -----------------------------------------------------------------
 
 
-def coverage(ctx: Ctx, index_ids: list[str], *, now: float | None = None) -> dict:
+def coverage(ctx: Ctx, index_ids: list[str], *, now: float | None = None,
+             view: LedgerView | None = None) -> dict:
     """Every print on the proof oracle, and whether it is recorded."""
     import time
 
     now = now or time.time()
+    view = view or read_view(ctx, index_ids)
+    recorded = {subj for subj, e in view.entries if e is not None}
     out = {"total": 0, "recorded": 0, "pending": [], "missing": []}
     for iid in index_ids:
-        n = ch.history_length(ctx.w3, ctx.oracle, iid)
-        for i in range(n):
-            p = ch.history_at(ctx.w3, ctx.oracle, iid, i)
+        for p in sorted(view.histories.get(iid, {}).values(), key=lambda q: int(q["timestamp"])):
             out["total"] += 1
             subject = ch.print_subject(ctx.oracle, iid, int(p["timestamp"]))
-            if ch.entry_of(ctx.w3, ctx.ledger, subject) is not None:
+            if subject in recorded:
                 out["recorded"] += 1
             elif now - int(p["postedAt"]) < PENDING_GRACE_S:
                 out["pending"].append((iid, int(p["timestamp"])))

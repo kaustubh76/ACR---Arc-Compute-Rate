@@ -274,3 +274,105 @@ def find_spent(w3, wallet: str, decision_hash: str, *, tx: str | None = None,
                 return s
         start = end + 1
     return None
+
+
+# --- bulk reads ---------------------------------------------------------------
+#
+# WHY MULTICALL3 AND NOT A JSON-RPC BATCH. Arc counts every call inside a batch
+# toward its rate limit: 30 `subjectAt` in one batch came back `-32005 rate
+# limit exceeded` (2026-12-11). An `aggregate3` is ONE eth_call, and read the
+# whole 58-entry ledger in 1.4 s where call-by-call took ~35 s. A verifier that
+# made a judge wait five minutes for 16 fixings spent nearly all of it on these
+# round trips, not on the estimator.
+
+#: Multicall3, at its canonical address. On Arc testnet its runtime bytecode is
+#: byte-identical to Ethereum mainnet's (checked 2026-12-11).
+MULTICALL3 = "0xcA11bde05977b3631167028862bE2a173976CA11"
+_MC3_ABI = [{
+    "type": "function", "name": "aggregate3", "stateMutability": "payable",
+    "inputs": [{"name": "calls", "type": "tuple[]", "components": [
+        {"name": "target", "type": "address"}, {"name": "allowFailure", "type": "bool"},
+        {"name": "callData", "type": "bytes"}]}],
+    "outputs": [{"name": "returnData", "type": "tuple[]", "components": [
+        {"name": "success", "type": "bool"}, {"name": "returnData", "type": "bytes"}]}],
+}]
+_ENTRY_TYPE = "(bytes32,bytes32,uint64,uint8,address)"
+_PRINT_TYPE = "(uint256,uint256,uint256,uint256,uint256,bytes32,uint64,uint64,uint64,uint64,bool)"
+
+
+def _throttled(exc: Exception) -> bool:
+    msg = str(exc)
+    return "-32005" in msg or "rate limit" in msg.lower() or "429" in msg
+
+
+def multicall(w3, calls: list, *, chunk: int = 100, pause_s: float = 0.35) -> list[bytes] | None:
+    """Return data for each ``(contract, fn_name, args)``, in order, or None
+    when this chain has no Multicall3 (an anvil, say): the caller then reads
+    call by call. A throttle is waited out; anything else is raised."""
+    import time
+
+    mc_addr = to_checksum_address(MULTICALL3)
+    if not w3.eth.get_code(mc_addr):
+        return None
+    mc = w3.eth.contract(address=mc_addr, abi=_MC3_ABI)
+    out: list[bytes] = []
+    for i in range(0, len(calls), chunk):
+        part = [(c.address, False, c.encode_abi(fn, args=list(args))) for c, fn, args in calls[i:i + chunk]]
+        for attempt in range(5):
+            try:
+                res = mc.functions.aggregate3(part).call()
+                break
+            except Exception as exc:  # noqa: BLE001
+                if not _throttled(exc) or attempt == 4:
+                    raise
+                time.sleep(pause_s * (attempt + 2) * 2)
+        out.extend(bytes(r[1]) for r in res)
+        if i + chunk < len(calls):
+            time.sleep(pause_s)
+    return out
+
+
+def ledger_entries(w3, ledger_address: str) -> list[tuple[bytes, dict | None]]:
+    """Every ``(subject, entry)`` on the ledger, in recording order. The entry
+    is ``entry_of``'s dict, or None for a subject with no entry (cannot happen
+    on a write-once ledger, but a verifier does not assume it)."""
+    c = ledger(w3, ledger_address)
+    n = int(c.functions.count().call())
+    raw = multicall(w3, [(c, "subjectAt", (i,)) for i in range(n)])
+    if raw is None:
+        subjects = [bytes(c.functions.subjectAt(i).call()) for i in range(n)]
+        return [(s, entry_of(w3, ledger_address, s)) for s in subjects]
+    subjects = [bytes(w3.codec.decode(["bytes32"], r)[0]) for r in raw]
+    out: list[tuple[bytes, dict | None]] = []
+    for s, r in zip(subjects, multicall(w3, [(c, "entryOf", (s,)) for s in subjects]) or [], strict=True):
+        content, blob, recorded_at, kind, recorder = w3.codec.decode([_ENTRY_TYPE], r)[0]
+        out.append((s, None if int(recorded_at) == 0 else {
+            "contentHash": "0x" + bytes(content).hex(), "blobId": bytes(blob),
+            "recordedAt": int(recorded_at), "kind": int(kind), "recorder": to_checksum_address(recorder)}))
+    return out
+
+
+def histories(w3, oracle: str, index_ids: list[str]) -> dict[str, dict[int, dict]]:
+    """``{index_id: {timestamp: print}}``: each index's whole history on the
+    oracle, read once. Replaces a binary search per print (``find_print``)."""
+    o = oracle_contract(w3, oracle)
+    ids = list(index_ids)
+    lens = multicall(w3, [(o, "historyLength", (index_bytes32(i),)) for i in ids])
+    if lens is None:
+        out0: dict[str, dict[int, dict]] = {}
+        for i in ids:
+            out0[i] = {}
+            for k in range(history_length(w3, oracle, i)):
+                p = history_at(w3, oracle, i, k)
+                p["index"] = k  # as find_print returns it
+                out0[i][int(p["timestamp"])] = p
+        return out0
+    n = {i: int(w3.codec.decode(["uint256"], r)[0]) for i, r in zip(ids, lens, strict=True)}
+    pairs = [(i, k) for i in ids for k in range(n[i])]
+    raw = multicall(w3, [(o, "historyAt", (index_bytes32(i), k)) for i, k in pairs]) or []
+    out: dict[str, dict[int, dict]] = {i: {} for i in ids}
+    for (i, k), r in zip(pairs, raw, strict=True):
+        p = _print_dict(w3.codec.decode([_PRINT_TYPE], r)[0])
+        p["index"] = k  # as find_print returns it
+        out[i][int(p["timestamp"])] = p
+    return out
