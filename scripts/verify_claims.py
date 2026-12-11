@@ -241,6 +241,29 @@ def measured_matchstick() -> int | None:
 
 
 @cache
+def measured_forge_event() -> int | None:
+    """The contract suite as the ETHGlobal event had it: plain `forge test`
+    minus every test file added after EVENT_END.
+
+    The event's write-ups quote the suite a judge could run on submission
+    day. Counting today's suite against them made the next track's tests
+    (EvidenceLedger, 14) read as the event's docs drifting, and the only
+    "fix" on offer was to raise a number in submission copy past what was
+    submitted. Files MODIFIED after the event would still be counted. There
+    were none when this was written; if one appears, this is the place to
+    say how to treat it."""
+    added = run(["git", "diff", "--name-only", "--diff-filter=A",
+                 f"{EVENT_END}..HEAD", "--", "contracts/test"], cwd=ROOT)
+    paths = [p.removeprefix("contracts/") for p in (added or "").split() if p.endswith(".sol")]
+    cmd = ["forge", "test"]
+    if paths:
+        cmd += ["--no-match-path", paths[0] if len(paths) == 1 else "{" + ",".join(paths) + "}"]
+    out = run(cmd, cwd=ROOT / "contracts")
+    m = re.search(r"(\d+) tests? passed", out)
+    return int(m.group(1)) if m else None
+
+
+@cache
 def measured_forge_float() -> int | None:
     """Just the Float suites. A subtotal the submission states separately, and
     which no total can vouch for: `74` and `75` sat in two documents while the
@@ -334,6 +357,16 @@ def measured_gate_onchain() -> int | None:
 #: submission are measured against it.
 EVENT_BASELINE = "6e6a827"
 
+#: ...and the event's END: the last commit before the 2026-11-07 09:00 IST
+#: submission deadline. Until this existed the range ran to HEAD, so every
+#: commit after the event counted as the event's work. The next track built
+#: on this branch (Walrus Proof-of-Print, 28 commits) took "154 commits"
+#: from 9.9% drift to 23% without the event changing at all. The 10% band
+#: was sized for an event still in progress. After the event it only
+#: delayed a red that every later commit made permanent. Measured to this
+#: end: 170 commits (9.4%) and 40,832 hand-written insertions (6.3%).
+EVENT_END = "327ea57"
+
 #: WHAT IS NOT WORK. Counting a vendored `forge-std` as "lines added during the
 #: event" inflates the figure by three quarters, and the submission's own
 #: statistics table said 8,383 insertions for most of the event against a true
@@ -354,16 +387,16 @@ def _is_handwritten(path: str) -> bool:
 
 
 def measured_event_commits() -> int | None:
-    """Commits since the frozen baseline."""
-    out = run(["git", "rev-list", "--count", f"{EVENT_BASELINE}..HEAD"], cwd=ROOT)
+    """Commits in the event: from the frozen baseline to its end."""
+    out = run(["git", "rev-list", "--count", f"{EVENT_BASELINE}..{EVENT_END}"], cwd=ROOT)
     m = re.search(r"\b(\d+)\b", out or "")
     return int(m.group(1)) if m else None
 
 
 def measured_handwritten_insertions() -> int | None:
-    """Insertions since the baseline, excluding vendored, generated and data
+    """Insertions in the event (baseline to end), excluding vendored, generated and data
     files. This is the number the submission claims as work."""
-    out = run(["git", "diff", "--numstat", f"{EVENT_BASELINE}..HEAD"], cwd=ROOT)
+    out = run(["git", "diff", "--numstat", f"{EVENT_BASELINE}..{EVENT_END}"], cwd=ROOT)
     total, seen = 0, False
     for line in (out or "").splitlines():
         parts = line.split("\t")
@@ -377,7 +410,7 @@ def measured_handwritten_insertions() -> int | None:
 
 FLOAT_DOC_CLAIMS: tuple[tuple[str, str, str, object, bool], ...] = (
     ("hackathon/ethglobal-mumbai-2026/SUBMISSION.md", "contract tests",
-     r"\| (\d+) contract tests", measured_forge, True),
+     r"\| (\d+) contract tests", measured_forge_event, True),
     ("hackathon/ethglobal-mumbai-2026/SUBMISSION.md", "float unit tests",
      r"contract tests, (\d+) unit tests", measured_float_unit, True),
     ("hackathon/ethglobal-mumbai-2026/SUBMISSION.md", "acceptance checks",
@@ -385,7 +418,7 @@ FLOAT_DOC_CLAIMS: tuple[tuple[str, str, str, object, bool], ...] = (
     ("hackathon/ethglobal-mumbai-2026/CONTINUITY.md", "float tests",
      r"\*\*(\d+) tests\*\*", measured_forge_float, True),
     ("hackathon/ethglobal-mumbai-2026/CONTINUITY.md", "contract tests",
-     r"forge test\s+# (\d+) tests", measured_forge, True),
+     r"forge test\s+# (\d+) tests", measured_forge_event, True),
     ("hackathon/ethglobal-mumbai-2026/RUNBOOK.md", "acceptance checks",
      r'"(\w+) checks, re-derivable', measured_float_checks, False),
     ("float/README.md", "contract tests",
@@ -445,8 +478,8 @@ def measured_workflows() -> int:
 def check_event_statistics() -> None:
     """The submission's own diff statistics, checked WITH A TOLERANCE.
 
-    These move with every commit, so exact equality would make the gate go red
-    the moment anyone commits — a check that cannot be satisfied gets deleted,
+    These moved with every commit while the event ran, so exact equality would
+    have made the gate go red the moment anyone committed — a check that cannot be satisfied gets deleted,
     and then the number rots again. What actually went wrong was an
     ORDER-OF-MAGNITUDE drift: the table said 8,383 insertions and 13 commits
     for most of the event, against a true 78,524 and 154, because nothing
@@ -455,7 +488,7 @@ def check_event_statistics() -> None:
     Both numbers are printed either way, so a reader always sees the measured
     value next to the claimed one even when the check passes.
     """
-    print("\nThe event's own diff statistics (tolerant: these move with every commit)")
+    print(f"\nThe event's own diff statistics ({EVENT_BASELINE}..{EVENT_END}, the event's end; held to a 10% band)")
     want = [
         ("CONTINUITY.md commits", "hackathon/ethglobal-mumbai-2026/CONTINUITY.md",
          r"6e6a827\.\.HEAD\s+# ([\d,]+) commits", measured_event_commits),

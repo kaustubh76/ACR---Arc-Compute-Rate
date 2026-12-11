@@ -37,7 +37,7 @@ unapproved seller.
 ## Run it
 
 ```bash
-cd contracts && forge build && forge test     # 335 tests
+cd contracts && forge build && forge test     # 349 tests
 anvil                                          # in another shell
 cd float && npm install
 npm test                                       # 41 unit tests
