@@ -133,6 +133,20 @@ def test_the_warns_fields_sit_on_the_correct_side_of_the_hash():
     assert decision_hash(rec) != decision_hash(other.as_record())
 
 
+#: Files outside Python that may name the `acr.decision::` prefix, each with the
+#: reason it is not a port. The test below holds every entry to two things: it
+#: still names the prefix (an unused entry fails, so this cannot become a list of
+#: excuses), and it never serialises JSON itself (`JSON.stringify`), which is
+#: the step a port would need and the one that diverges from Python.
+ALLOWED = {
+    "apps/terminal/lib/proofCheck.ts": (
+        "/proof verifies a STORED preimage: it hashes the canonical string the "
+        "Python code produced and kept in the Walrus bundle, and renders no "
+        "record. Its test pins that hash to a real payment's on-chain decisionHash."
+    ),
+}
+
+
 def test_nobody_has_reimplemented_the_hash_in_another_language():
     """The port that would break the integration, gated.
 
@@ -143,8 +157,14 @@ def test_nobody_has_reimplemented_the_hash_in_another_language():
 
     The supported move is to call the Python helper, or to ask ACR for the hash
     and sign the 32 bytes — which is exactly what the Warns integration does.
+
+    VERIFYING IS NOT PORTING. A reader that is handed the canonical string the
+    Python code produced can hash it anywhere: the float rendering happened in
+    Python, once. That is what ALLOWED records, and the JSON.stringify check is
+    what keeps an allowed file from drifting into a port.
     """
     offenders = []
+    seen: set[str] = set()
     for pattern in ("*.ts", "*.tsx", "*.sol", "*.js", "*.go", "*.rs"):
         for path in ROOT.rglob(pattern):
             parts = set(path.parts)
@@ -155,7 +175,17 @@ def test_nobody_has_reimplemented_the_hash_in_another_language():
             except OSError:
                 continue
             if "acr.decision::" in text:
-                offenders.append(str(path.relative_to(ROOT)))
+                rel = path.relative_to(ROOT).as_posix()
+                if rel in ALLOWED:
+                    seen.add(rel)
+                    # Allowed to HASH a string it was handed, never to build one.
+                    if "JSON.stringify" in text:
+                        offenders.append(f"{rel} (allowed to hash a stored string, but it serialises JSON)")
+                    continue
+                offenders.append(rel)
+
+    unused = sorted(set(ALLOWED) - seen)
+    assert not unused, f"ALLOWED entries that no longer name the prefix (delete them): {unused}"
 
     assert offenders == [], (
         "these files implement the `acr.decision::` hash outside Python:\n  "

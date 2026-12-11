@@ -193,7 +193,10 @@ jobs:
     # exist, or a non-numeric aggregated field — and matchstick pins the
     # arithmetic the mappings do. Hermetic: no Studio key, no RPC, no chain.
     timeout-minutes: 10
-    runs-on: ubuntu-latest
+    # PINNED, not `ubuntu-latest`: once `latest` moved to 26.x (seen 2026-12-09)
+    # matchstick refused with "Failed to get matchstick binary: Unsupported
+    # platform: Linux x64 26" and this job had nothing to run.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
