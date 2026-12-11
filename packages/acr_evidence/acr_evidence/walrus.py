@@ -168,11 +168,13 @@ def sui_balances(address: str, url: str = SUI_GRAPHQL_TESTNET, timeout_s: float 
     """``{"SUI": float, "WAL": float, "SUI_address": float, "WAL_address": float}``
     for ``address``, or None when unreadable.
 
-    ``SUI`` and ``WAL`` count COIN OBJECTS only, because that is all the walrus
-    CLI under Morse can pay with. The Sui faucet now credits an ADDRESS BALANCE
-    (a top-up on 2026-12-11 landed 0.995 SUI there beside 0.216 in coins), and
-    a floor read off the total would let uploads run on money the CLI cannot
-    spend. The address balance is reported beside it, never added in.
+    ``SUI`` and ``WAL`` count COIN OBJECTS only. The Sui faucet now credits an
+    ADDRESS BALANCE (a top-up on 2026-12-11 landed 0.995 SUI there beside 0.216
+    in coins). Upload GAS was then observed coming out of the address balance
+    first (two uploads: coins unchanged, address balance down ~0.007 each), but
+    `walrus get-wal` and the WAL exchange need a SUI coin, and WAL is spent from
+    coins. So the floors count coins, which makes the SUI runway a FLOOR, and the
+    address balance is reported beside it rather than added in.
 
     None means "could not tell", and callers must not read it as empty: pausing
     uploads because an RPC blinked would be the worse failure.

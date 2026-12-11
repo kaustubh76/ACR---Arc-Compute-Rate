@@ -335,10 +335,11 @@ def test_a_decision_whose_receipt_is_gone_confirms_by_its_block(tmp_path):
     assert b["provenance"] == "backfilled from the archive"
 
 
-def test_an_address_balance_is_not_money_the_cli_can_spend():
-    """The Sui faucet credits an address balance; the walrus CLI pays only from
-    coin objects. These are the nodes GraphQL returned on 2026-12-11 after a
-    top-up: 1.21 SUI in total, 0.216 of it in coins."""
+def test_the_floors_count_coins_and_report_the_address_balance_apart():
+    """The Sui faucet credits an address balance, while buying WAL needs a coin,
+    so the floors count coin objects and the runway is a floor. These are the
+    nodes GraphQL returned on 2026-12-11 after a top-up: 1.21 SUI in total,
+    0.216 of it in coins."""
     from acr_evidence.walrus import balances_from_nodes
 
     wal = "0x8270feb7375eee355e64fdb69c50abb6b5f9393a722883c1cf45f8e26048810a::wal::WAL"

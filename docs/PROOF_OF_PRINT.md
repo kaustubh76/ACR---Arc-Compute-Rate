@@ -164,11 +164,13 @@ walrus_worker.py (loop)    confirmed on chain → re-derived EXACT in a fresh pr
   example an HTTP 429 from the Arc RPC) retries every minute until it lands,
   never past the next fixing. This is safe because a tick skips any fixing
   already spooled or already on the oracle.
-- **Money the CLI can spend.** The Sui faucet now credits an *address balance*,
-  and the walrus CLI under Morse pays only from coin objects. So the worker's
-  floors and `--status` runway count coin objects alone, and list any address
-  balance beside them as unspendable. To use it, move it into a coin with an
-  SDK transaction (`coinWithBalance`, transferred to yourself).
+- **Coins and the address balance.** The Sui faucet now credits an *address
+  balance*, not a coin. Upload gas was seen to come out of it first, but
+  `walrus get-wal` (the WAL exchange) needs a SUI coin and WAL is spent from
+  coins. So the worker's floors and `--status` runway count coin objects only,
+  which makes the SUI hours a floor, and list the address balance beside them.
+  To swap it for WAL, use an SDK transaction (`coinWithBalance` into
+  `wal_exchange::exchange_all_for_wal`).
 - **The producer holds one key**, which can only sign proof-oracle prints and
   record evidence. It reads no `.env` and refuses to start if any press key is in
   its environment.
