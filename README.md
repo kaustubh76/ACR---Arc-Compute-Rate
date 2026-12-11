@@ -159,6 +159,16 @@ uv run python scripts/verify_walrus.py all                       # every print a
 uv run python scripts/verify_walrus.py print --latest --tamper   # four forgeries, each caught at its own check
 ```
 
+Or in a browser, with nothing to install:
+**[arc-compute-rate.vercel.app/proof](https://arc-compute-rate.vercel.app/proof)**.
+The reader's own browser reads the ledger from Arc and every blob from a public
+Walrus aggregator. It checks that the bytes are the ones Arc recorded, that they
+name their print or payment, and that they say what the chain says: the oracle's
+nine payload fields, or the `Spent` log's `decisionHash`. Every row names
+its Walrus blob id and Morse entry. **Forge one byte** shows a forgery fail at
+step 3. Re-running the estimator stays with the Python
+verifier, and the page says so.
+
 | | Arc testnet (5042002) |
 |---|---|
 | Proof oracle (`ACROracleV2`) | [`0x792Af16E9804968782b337a0b9D69C0de6b21CA6`](https://explorer.testnet.arc.io/address/0x792Af16E9804968782b337a0b9D69C0de6b21CA6) |
@@ -166,8 +176,9 @@ uv run python scripts/verify_walrus.py print --latest --tamper   # four forgerie
 | Morse publication | `acr-proof-of-print`, collections `prints` and `decisions` |
 
 Honest limits: the market tape is simulated (this proves the pipeline, not the
-data); EXACT is bit-exact on the producing platform and other BLAS builds report
-`DRIFT`; Arc cannot see Sui, so availability is checked off-chain; Walrus testnet
+data); EXACT is bit-exact on the producing platform, and other BLAS builds report
+`DRIFT` (Linux arm64 and amd64, measured: at most 5e-15 relative, payments still
+EXACT); Arc cannot see Sui, so availability is checked off-chain; Walrus testnet
 storage is time-limited. All of it is spelled out in the runbook.
 
 ---

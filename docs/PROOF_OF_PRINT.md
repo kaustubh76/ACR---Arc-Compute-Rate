@@ -28,12 +28,48 @@ uv run python scripts/verify_walrus.py coverage                        # N/N pri
 uv run python scripts/verify_walrus.py decision --hash <decisionHash>  # any recorded payment
 ```
 
+### In a browser
+
+[**arc-compute-rate.vercel.app/proof**](https://arc-compute-rate.vercel.app/proof)
+needs nothing installed. Its client code reads the `EvidenceLedger`'s storage
+from the Arc RPC (`count`, `subjectAt`, `entryOf`, in a few Multicall3 calls)
+and fetches each blob from a public Walrus aggregator. No ACR server sits
+between the reader and either one. For every entry it runs the checks a browser
+can:
+
+| # | Check | Prints | Payments |
+|---|---|---|---|
+| 1 | Arc recorded it | `entryOf(subject)` | same |
+| 2 | Walrus returned the bytes | aggregator `/v1/blobs/<id>` | same |
+| 3 | `sha256(bytes)` equals the recorded `contentHash` | WebCrypto | same |
+| 4 | the bytes name this entry | `printSubject(oracle, index, ts)` re-derived | `keccak("acr.decision::"+canonical)` equals `decision_hash`, and `decisionSubject` matches |
+| 5 | they say what the chain says | the oracle's nine payload fields, read with `historyAt` | the `Spent` log at the bundle's block carries that hash and that tx |
+| 6 | re-run the estimator | **not in a browser**: shown dim, with the command | n/a |
+
+The newest six fixings and every payment are checked on load (about 10 s), and
+the rest on request. **Forge one byte** flips a byte of the fetched copy and the
+ladder stops at step 3. A read that fails (a throttle, a dropped connection) is
+shown as "could not read", never as a mismatch, and opening the row retries it.
+Every row names where its bytes live: the **Walrus blob id** (what the ledger
+stores) and the **Morse entry** (what its `Recorded` event names, for example
+`morse:testnet:acr-proof-of-print/prints/14`). An open row shows both in full,
+with the blob id linked to the aggregator and a Copy button.
+Every encoding the page uses is pinned to vectors the Python code produced, in
+`apps/terminal/lib/proofCheck.test.ts`. On 2026-12-11 the page checked 55/55
+ledger entries (48 prints and 7 payments), and its Morse entries matched the
+Python verifier's, one for one.
+
+### On the command line
+
 `all` walks every subject the `EvidenceLedger` holds, fetches each Walrus blob
 once, and requires each bundle to account for every subject the ledger points
 at it before re-running the checks below on every print and every payment. A
 ledger entry aimed at a genuine bundle that does not name it is
 `BUNDLE_INVALID`, not a pass. It ends with one line, for example
 `prints 30/30 EXACT across 10 fixing(s); payments 7/7 EXACT; oracle coverage 30/30 recorded`.
+On a machine whose numeric stack differs from the producer's it reads, for
+example, `prints 0/12 EXACT + 12 DRIFT`, preceded by a line saying why (see the
+limits below).
 
 For a print, the verifier walks one ladder and stops at the first rung that fails:
 
@@ -124,6 +160,15 @@ walrus_worker.py (loop)    confirmed on chain → re-derived EXACT in a fresh pr
 - **One bundle per hourly fixing** holds all three indices: one upload and one
   `record` transaction per hour. A bundle is about 0.7 MB of canonical JSON, and
   the aggregator link opens it in a browser.
+- **A throttled hour is retried, not skipped.** A tick that fails (for
+  example an HTTP 429 from the Arc RPC) retries every minute until it lands,
+  never past the next fixing. This is safe because a tick skips any fixing
+  already spooled or already on the oracle.
+- **Money the CLI can spend.** The Sui faucet now credits an *address balance*,
+  and the walrus CLI under Morse pays only from coin objects. So the worker's
+  floors and `--status` runway count coin objects alone, and list any address
+  balance beside them as unspendable. To use it, move it into a coin with an
+  SDK transaction (`coinWithBalance`, transferred to yourself).
 - **The producer holds one key**, which can only sign proof-oracle prints and
   record evidence. It reads no `.env` and refuses to start if any press key is in
   its environment.
@@ -149,10 +194,16 @@ walrus_worker.py (loop)    confirmed on chain → re-derived EXACT in a fresh pr
 - **EXACT is exact on the reference platform.** The estimator runs LAPACK (an SVD
   and a linear solve), and a WAD integer exposes every bit of a float64. Recomputed
   on the producer's platform (macOS arm64, Accelerate, single-threaded), the
-  integers match exactly. On a different BLAS they agree to about 1e-12 but may
+  integers match exactly. On a different BLAS they agree to within 1e-12 but
   differ in the last bits, which the verifier reports as `DRIFT` (exit 4), distinct
   from both EXACT and a mismatch. The bundle records the producer's numeric stack
-  so the difference is visible.
+  so the difference is visible. **Measured on 2026-12-11** from a fresh clone with
+  no `.env`, in `python:3.13-slim` on `linux/arm64` and `linux/amd64`
+  (scipy-openblas): every sampled print was `DRIFT`, the largest relative
+  difference was 5.0e-15 (200 times inside the bound), all 7 payments were EXACT,
+  coverage was 42/42, and every `--tamper` forgery was still caught. A forgery
+  moves a value by many orders of magnitude more: the 0.01% price move shifts
+  the print by about 1e-4.
 - **The payment pays ourselves.** The one real PolicyWallet payment sends
   0.04 USDC to `0x1547B0d3…5379`, which is ACR's own press address and the
   wallet's agent. It is a real `spend` through the real policy (budget, per-tx
