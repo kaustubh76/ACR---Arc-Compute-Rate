@@ -55,3 +55,24 @@ test("nothing outside the float routes is touched", async () => {
   assert.equal((await hop("/floatx")).set, null);
   assert.equal((await hop("/floating")).set, null);
 });
+
+test("a first visit to /proof opens on the network Proof-of-Print reads, and only a first visit", async () => {
+  /* The page always reads the testnet deployment; a masthead on the other
+     chain would contradict it. Testnet regardless of ACR_FLOAT_CHAIN: the
+     float vault moving to mainnet must not drag the proof page with it. */
+  const before = process.env.ACR_FLOAT_CHAIN;
+  process.env.ACR_FLOAT_CHAIN = "mainnet";
+  try {
+    for (const p of ["/proof", "/proof/anything"]) {
+      const r = await hop(p);
+      assert.equal(r.set, "testnet", `${p} should default the chain`);
+      assert.equal(r.to, null, `${p} must not redirect`);
+    }
+  } finally {
+    if (before === undefined) delete process.env.ACR_FLOAT_CHAIN;
+    else process.env.ACR_FLOAT_CHAIN = before;
+  }
+  assert.equal((await hop("/proof", `${CHAIN_COOKIE}=mainnet`)).set, null, "a reader's own choice wins");
+  assert.equal((await hop("/proofx")).set, null, "a prefix is not a path");
+  assert.equal((await hop("/proofs")).set, null);
+});

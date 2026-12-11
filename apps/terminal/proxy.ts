@@ -70,11 +70,19 @@ function floatChain(): ChainKey {
  *
  *  Every `next()` in this file goes through here, so the default lands whether
  *  or not the host split is configured and on whichever host served the page. */
-function passThrough(req: NextRequest): NextResponse {
-  const onFloat = req.nextUrl.pathname === "/float" || req.nextUrl.pathname.startsWith("/float/");
-  if (!onFloat || req.cookies.has(CHAIN_COOKIE)) return NextResponse.next();
+/** /proof reads Proof-of-Print's own deployment, which lives on testnet only,
+ *  whatever the reader's chain. Defaulting a first visit there keeps the
+ *  masthead's chain strip agreeing with the page; a reader's own choice still
+ *  wins, exactly as on /float. */
+const PROOF_CHAIN: ChainKey = "testnet";
 
-  const chain = floatChain();
+function passThrough(req: NextRequest): NextResponse {
+  const path = req.nextUrl.pathname;
+  const onFloat = path === "/float" || path.startsWith("/float/");
+  const onProof = path === "/proof" || path.startsWith("/proof/");
+  if ((!onFloat && !onProof) || req.cookies.has(CHAIN_COOKIE)) return NextResponse.next();
+
+  const chain = onProof ? PROOF_CHAIN : floatChain();
   /* Appended, not replaced: the reader may carry an edition cookie and anything
      else, and this request still needs all of it. */
   const headers = new Headers(req.headers);
