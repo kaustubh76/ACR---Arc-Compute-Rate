@@ -353,3 +353,23 @@ def status(spool: Path) -> dict:
         dead[d.name] = r.get("reason", "?")
     return {"live": len(live), "by_stage": by_stage, "oldest_pending_at": oldest,
             "done": sum(1 for d in ds["done"].iterdir() if d.is_dir()), "dead": dead}
+
+
+#: After a failed producer tick, try again this soon rather than at the next fixing.
+RETRY_S = 60
+
+
+def next_wake_s(now: float, step_s: int, failed: bool) -> float:
+    """Seconds the producer sleeps before its next tick.
+
+    A tick that worked sleeps to 45 s past the next fixing. A tick that FAILED
+    retries in a minute: on 2026-12-11 one HTTP 429 from the Arc RPC at 06:00
+    UTC cost the whole fixing, because the loop then slept for an hour. A retry
+    is safe because `proof_press.tick` skips any fixing already spooled or
+    already on the oracle, and it never waits past the next fixing.
+
+    Here rather than in the script: `scripts/proof_press.py` re-execs itself at
+    import to pin the BLAS threads, so a test cannot import it.
+    """
+    to_next = step_s - (now % step_s) + 45
+    return min(RETRY_S, to_next) if failed else to_next

@@ -354,3 +354,15 @@ def test_an_address_balance_is_not_money_the_cli_can_spend():
     # An older schema with no split counts the total as coins, as before.
     old = balances_from_nodes([{"coinType": {"repr": wal}, "totalBalance": "5000000000"}])
     assert old["WAL"] == 5.0 and old["WAL_address"] == 0.0
+
+
+def test_a_failed_producer_tick_retries_in_a_minute_not_an_hour():
+    """One 429 at the top of the hour cost the 06:00 UTC fixing on 2026-12-11,
+    because the producer then slept until 07:00. A failed tick now retries
+    within the hour; a good one still waits for the next fixing."""
+    press = worker
+    at = 1796968800 + 49  # 06:00:49 UTC, just after the fixing
+    assert press.next_wake_s(at, 3600, failed=False) == 3600 - 49 + 45
+    assert press.next_wake_s(at, 3600, failed=True) == press.RETRY_S
+    # Never sleeps past the next fixing, where a normal tick is due anyway.
+    assert press.next_wake_s(1796968800 + 3590, 3600, failed=True) == 10 + 45

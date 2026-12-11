@@ -174,17 +174,20 @@ def main() -> int:
     store = PrintStore()
 
     while True:
+        failed = False
         try:
             out = tick(store, w3, s, args, key, spool)
             print(json.dumps(out, default=str), flush=True)
         except Exception as exc:  # noqa: BLE001 — one bad tick must not end the soak
+            failed = True
             log.exception("tick failed: %s", exc)
             if args.once:
                 return 1
         if args.once:
             return 0
-        now = time.time()
-        time.sleep(args.step_s - (now % args.step_s) + 45)
+        from acr_evidence.worker import next_wake_s
+
+        time.sleep(next_wake_s(time.time(), args.step_s, failed))
 
 
 if __name__ == "__main__":
