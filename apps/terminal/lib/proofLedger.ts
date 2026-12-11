@@ -13,6 +13,9 @@
 export const PROOF = {
   /** EvidenceLedger: one write-once entry per print and per payment. */
   ledger: "0x6F70B3332Ec98B6b954f55898CfAcD61C1B23433",
+  /** The ledger's deploy block: no `Recorded` log (which carries each entry's
+   *  Morse reference) can be older. */
+  fromBlock: 76626264n,
   /** The dedicated ACROracleV2 whose every print is stored on Walrus. */
   oracle: "0x792Af16E9804968782b337a0b9D69C0de6b21CA6",
   /** PolicyWallets whose payments are on the ledger. */
@@ -62,6 +65,20 @@ export const LEDGER_ABI = [
           { name: "recorder", type: "address" },
         ],
       },
+    ],
+  },
+  {
+    /* `morseRef` (the Morse entry: publication / collection / entry number)
+       lives in this event only; storage keeps what a verifier checks. */
+    type: "event",
+    name: "Recorded",
+    inputs: [
+      { name: "subject", type: "bytes32", indexed: true },
+      { name: "kind", type: "uint8", indexed: true },
+      { name: "recorder", type: "address", indexed: true },
+      { name: "contentHash", type: "bytes32", indexed: false },
+      { name: "blobId", type: "bytes32", indexed: false },
+      { name: "morseRef", type: "string", indexed: false },
     ],
   },
 ] as const;

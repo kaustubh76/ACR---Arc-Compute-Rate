@@ -11,6 +11,7 @@ import {
   blobIdOf,
   blobUrl,
   combine,
+  morseShort,
   proven,
   unread,
   type Entry,
@@ -95,8 +96,10 @@ function VerdictChip({ v }: { v: Verdict }) {
 }
 
 /* `.sheet td.mono` wraps on a phone (globals.css, max-width 640px), which is
-   right for prose and wrong for a time or a price: those never break, and the
-   table scrolls sideways inside `.table-scroll` instead. */
+   right for prose and wrong for a time, a price, an address or an id: those
+   never break, and the table scrolls sideways inside `.table-scroll` instead.
+   Measured at 375px before this was on every cell: a shortened address broke
+   one character per line. */
 const KEEP = { whiteSpace: "nowrap" } as const;
 /* The open ladder stays in view while its table scrolls sideways: as wide as
    the row on a desktop, as wide as the screen's gutters allow on a phone. */
@@ -349,6 +352,9 @@ export function ProofView() {
                     <Ed x="Stored on Walrus" p="Saved file" />
                   </th>
                   <th>
+                    <Ed x="Morse entry" p="Morse entry" />
+                  </th>
+                  <th>
                     <Ed x="Check" p="Check" />
                   </th>
                 </tr>
@@ -366,18 +372,18 @@ export function ProofView() {
                           <span aria-hidden>{isOpen ? "▾ " : "▸ "}</span>
                           {d ? `${fmtPrice(d.amount)} USDC` : "…"}
                         </td>
-                        <td className="mono">{d ? shortAddr(d.to) : "…"}</td>
-                        <td className="mono">
+                        <td className="mono" style={KEEP}>{d ? shortAddr(d.to) : "…"}</td>
+                        <td className="mono" style={KEEP}>
                           {d ? shortAddr(d.wallet) : "…"}
                         </td>
-                        <td className="mono">
+                        <td className="mono" style={KEEP}>
                           {d ? (
                             <TxLink explorer={NET.explorer} txRef={d.tx} />
                           ) : (
                             "…"
                           )}
                         </td>
-                        <td className="mono">
+                        <td className="mono" style={KEEP}>
                           <a
                             className="tx-link"
                             href={blobUrl(e.blobId)}
@@ -388,6 +394,13 @@ export function ProofView() {
                             <span className="ext">↗</span>
                           </a>
                         </td>
+                        <td
+                          className="mono"
+                          style={KEEP}
+                          title={s.morse[e.subject.toLowerCase()] ?? ""}
+                        >
+                          {morseShort(s.morse[e.subject.toLowerCase()])}
+                        </td>
                         <td>
                           <VerdictChip
                             v={verdictOf(c?.rungs ?? null, s.phase === "ready")}
@@ -397,12 +410,17 @@ export function ProofView() {
                       {isOpen ? (
                         <tr>
                           <td
-                            colSpan={6}
+                            colSpan={7}
                             style={{ textAlign: "left", padding: 0 }}
                           >
                             <div style={PINNED}>
                               {c ? (
                                 <ProofWalk
+                                  blobHref={blobUrl(e.blobId)}
+                                  blobId={blobIdOf(e.blobId)}
+                                  morseRef={
+                                    s.morse[e.subject.toLowerCase()] ?? null
+                                  }
                                   forged={isForged(e)}
                                   onForge={() => toggleForge(e)}
                                   payment
@@ -465,6 +483,9 @@ export function ProofView() {
                     <Ed x="Stored on Walrus" p="Saved file" />
                   </th>
                   <th>
+                    <Ed x="Morse entry" p="Morse entry" />
+                  </th>
+                  <th>
                     <Ed x="Check" p="Check" />
                   </th>
                 </tr>
@@ -481,6 +502,9 @@ export function ProofView() {
                   const val = (id: string) =>
                     facts.find((p) => p?.indexId === id)?.value;
                   const forged = f.entries.some((e) => isForged(e));
+                  /* One blob and one Morse entry per fixing: its three prints
+                     are recorded together, so the first subject's ref is all. */
+                  const ref = s.morse[f.entries[0].subject.toLowerCase()];
                   return (
                     <Fragment key={key}>
                       <tr {...rowProps(isOpen, () => toggle(key, f.entries))}>
@@ -507,7 +531,7 @@ export function ProofView() {
                             </td>
                           );
                         })}
-                        <td className="mono">
+                        <td className="mono" style={KEEP}>
                           <a
                             className="tx-link"
                             href={blobUrl(f.blobId)}
@@ -517,6 +541,9 @@ export function ProofView() {
                             {blobIdOf(f.blobId).slice(0, 10)}…{" "}
                             <span className="ext">↗</span>
                           </a>
+                        </td>
+                        <td className="mono" style={KEEP} title={ref ?? ""}>
+                          {morseShort(ref)}
                         </td>
                         <td>
                           <VerdictChip
@@ -531,12 +558,15 @@ export function ProofView() {
                       {isOpen ? (
                         <tr>
                           <td
-                            colSpan={PROOF.indices.length + 3}
+                            colSpan={PROOF.indices.length + 4}
                             style={{ textAlign: "left", padding: 0 }}
                           >
                             <div style={PINNED}>
                               {rungs ? (
                                 <ProofWalk
+                                  blobHref={blobUrl(f.blobId)}
+                                  blobId={blobIdOf(f.blobId)}
+                                  morseRef={ref ?? null}
                                   forged={forged}
                                   onForge={() =>
                                     f.entries.forEach((e) => toggleForge(e))

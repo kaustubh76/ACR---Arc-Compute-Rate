@@ -136,8 +136,8 @@ const REQUIRED_COVERAGE: Record<string, number> = {
   // a floor under actual is a floor that cannot fail, and these four landed
   // together so there is no excuse for carrying slack in any of them.
   "app/float/view.tsx": 26, // four honest states, the hero, the money path's caption and the three doors
-  "app/proof/view.tsx": 42, // the head, both tables in both registers, every honest state and the re-run note
-  "components/proof/ProofWalk.tsx": 31, // six rung titles per kind, each state's words, the verdicts and the forge control
+  "app/proof/view.tsx": 44, // the head, both tables in both registers, every honest state and the re-run note
+  "components/proof/ProofWalk.tsx": 35, // six rung titles per kind, each state's words, the verdicts and the forge control
   "components/float/Ladder.tsx": 73, // measured: twelve rung names, twelve state words, twelve "what it checks" branches, the rail, the readout, the controls, the presets and the fork
   "components/float/VaultMeter.tsx": 19, // measured: three sleeve labels, the total, both banners, the draw slider across all three tiers, and the venue share
   "components/float/MoneyPath.tsx": 13, // measured: the diagram's nouns are register-neutral by necessity, so the five-beat log and the caption carry it

@@ -39,7 +39,7 @@ import {
   PROOF,
   SPENT_EVENT,
 } from "./proofLedger";
-import { isThrottled } from "./rpcErrors";
+import { isRangeError, isThrottled } from "./rpcErrors";
 
 const GAP_MS = 350;
 /** Multicall3, at its usual address and confirmed on this network
@@ -161,6 +161,55 @@ async function readLedger(count: number): Promise<Entry[]> {
   }));
 }
 
+/** Morse references, from the ledger's `Recorded` logs. ENRICHMENT ONLY: the
+ *  reference says where in Morse the bytes were published, while every check
+ *  runs on storage and on the bytes. So this walk runs after the checks, a page
+ *  at a time, and a page it cannot read leaves those rows showing "…" rather
+ *  than failing anything. A throttle waits; a refused range narrows. */
+/* Measured 2026-12-11: this network now refuses 14000 blocks (-32012
+   "requested range too large", where futuresOnchain.ts once measured 14843
+   answering) and answers 9000 in ~0.3 s. Leading with 14000 cost every page a
+   wasted call and pushed the walk into throttling: 56-91 s to label 22 rows. */
+const LOG_SPANS = [9000n, 2500n];
+async function readMorseRefs(onPage: (refs: Record<string, string>) => void): Promise<void> {
+  const head = await patient(() => client().getBlockNumber());
+  const event = LEDGER_ABI.find((x) => x.type === "event")!;
+  /** One page from `lo`; the block after it, or null if it would not answer. */
+  const page = async (lo: bigint): Promise<bigint | null> => {
+    for (const span of LOG_SPANS) {
+      const hi = lo + span - 1n < head ? lo + span - 1n : head;
+      try {
+        const logs = await patient(() =>
+          client().getLogs({ address: PROOF.ledger, event, fromBlock: lo, toBlock: hi }),
+        );
+        const refs: Record<string, string> = {};
+        for (const l of logs) refs[String(l.args.subject).toLowerCase()] = String(l.args.morseRef ?? "");
+        onPage(refs);
+        return hi + 1n;
+      } catch (e) {
+        if (transient(e) || !isRangeError(e)) return null;
+      }
+    }
+    return null;
+  };
+  /* A page that will not answer is set aside and asked again at the end, once
+     the node has had a rest: measured, a skipped page left two fixings with
+     no Morse entry for good. */
+  const missed: bigint[] = [];
+  for (let lo: bigint = PROOF.fromBlock; lo <= head; ) {
+    const next = await page(lo);
+    if (next === null) {
+      missed.push(lo);
+      lo += LOG_SPANS[0];
+    } else lo = next;
+    await sleep(GAP_MS);
+  }
+  for (const lo of missed) {
+    await sleep(GAP_MS * 6);
+    await page(lo);
+  }
+}
+
 /** A fixing is the blob its three prints share: they are recorded together. */
 export type Fixing = { blobId: Hex; recordedAt: number; entries: Entry[] };
 
@@ -183,6 +232,8 @@ export type ProofState = {
   checks: Record<string, RowCheck>;
   /** Keyed by blob: still fetching, fetched, or Walrus would not serve it. */
   blobs: Record<string, "fetching" | "ok" | "gone">;
+  /** Keyed by subject (lowercase): the Morse entry each was published as. */
+  morse: Record<string, string>;
 };
 
 const EMPTY: ProofState = {
@@ -194,6 +245,7 @@ const EMPTY: ProofState = {
   payments: [],
   checks: {},
   blobs: {},
+  morse: {},
 };
 
 export function useProof() {
@@ -262,6 +314,17 @@ export function useProof() {
           fixings,
           payments,
         }));
+        /* After the checks: the references are labels, and a walk racing the
+           checks for the same RPC slowed both (measured 67-91 s to label every
+           row). The auto-check is queued by the effect below on this render. */
+        await sleep(1_000);
+        await queue.current;
+        if (dead) return;
+        void readMorseRefs((refs) => {
+          if (!dead) setS((p) => ({ ...p, morse: { ...p.morse, ...refs } }));
+        }).catch(() => {
+          /* labels only: the rows keep "…" */
+        });
       } catch (e) {
         const err = e as {
           shortMessage?: string;

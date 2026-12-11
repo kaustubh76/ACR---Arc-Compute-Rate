@@ -163,14 +163,33 @@ export function ProofWalk({
   forged,
   onForge,
   rerun,
+  blobId,
+  blobHref,
+  morseRef,
 }: {
   rungs: Rung[];
   payment: boolean;
   forged: boolean;
   onForge: () => void;
   rerun: string | null;
+  /** The Walrus blob id in full (unpadded base64url), and its aggregator URL. */
+  blobId: string;
+  blobHref: string;
+  /** The Morse entry, e.g. `morse:testnet:acr-proof-of-print/prints/14`;
+   *  null until the ledger's logs are read. */
+  morseRef: string | null;
 }) {
   const [copied, setCopied] = useState(false);
+  const [copiedBlob, setCopiedBlob] = useState(false);
+  const copyBlob = async () => {
+    try {
+      await navigator.clipboard.writeText(blobId);
+      setCopiedBlob(true);
+      setTimeout(() => setCopiedBlob(false), 1_400);
+    } catch {
+      /* refused clipboard: the id is on screen to select */
+    }
+  };
   const bad = rungs.find((r) => r.state === "bad") ?? null;
   const waiting = rungs.some((r) => r.state === "wait");
   const unreadable = rungs.some((r) => r.state === "unread");
@@ -249,6 +268,34 @@ export function ProofWalk({
             p="It all matches: this is the file Arc recorded, and it says what the chain says."
           />
         )}
+      </div>
+
+      {/* WHERE THE BYTES LIVE, IN FULL. The table shows a short id; this is the
+          one a reader pastes into a Walrus client or looks up in Morse. The
+          blob id is what Arc's ledger stores; the Morse entry is what its
+          Recorded event names. */}
+      <div className="specimen" style={{ marginTop: "var(--s-3)" }}>
+        <button className="copy-btn" onClick={copyBlob} type="button">
+          {copiedBlob ? <Ed x="copied" p="copied" /> : <Ed x="copy blob id" p="copy file id" />}
+        </button>
+        <p className="label" style={{ margin: 0 }}>
+          <Ed x="Walrus blob id" p="Walrus file id" />
+        </p>
+        <a
+          className="tx-link mono"
+          href={blobHref}
+          rel="noreferrer"
+          style={{ wordBreak: "break-all", paddingRight: "var(--s-8)" }}
+          target="_blank"
+        >
+          {blobId} <span className="ext">↗</span>
+        </a>
+        <p className="label" style={{ margin: 0, marginTop: "var(--s-2)" }}>
+          <Ed x="Morse entry" p="Morse entry" />
+        </p>
+        <span className="mono" style={{ wordBreak: "break-all" }}>
+          {morseRef ?? "…"}
+        </span>
       </div>
 
       <div className="btn-row" style={{ marginTop: "var(--s-3)" }}>

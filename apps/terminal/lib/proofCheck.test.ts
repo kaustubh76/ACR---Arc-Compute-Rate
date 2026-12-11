@@ -297,6 +297,7 @@ test("the page reads the same deployment the Python verifier does", () => {
     py.match(new RegExp(`"${k}":\\s*"?([^",\\n]+)"?`))?.[1];
   assert.equal(val("proof_oracle"), PROOF.oracle);
   assert.equal(val("evidence_ledger"), PROOF.ledger);
+  assert.equal(BigInt(val("ledger_deploy_block") ?? "0"), PROOF.fromBlock);
   assert.equal(val("morse_publication"), PROOF.publication);
   assert.ok(py.includes(`"${PROOF.aggregator}"`), "aggregator");
   for (const w of PROOF.wallets) assert.ok(py.includes(`"${w}"`), w);
@@ -345,4 +346,13 @@ test("a fixing is green only when all three of its prints are", async () => {
       .detail,
     "ACR-DATA · ACR-GPU · ACR-INF",
   );
+});
+
+test("a Morse reference shortens to the collection and entry a reader looks up", async () => {
+  const { morseShort } = await import("./proofCheck");
+  // The exact format the ledger's Recorded events carry (read 2026-12-11).
+  assert.equal(morseShort("morse:testnet:acr-proof-of-print/prints/14"), "prints/14");
+  assert.equal(morseShort("morse:testnet:acr-proof-of-print/decisions/0"), "decisions/0");
+  assert.equal(morseShort(""), "…");
+  assert.equal(morseShort(undefined), "…");
 });

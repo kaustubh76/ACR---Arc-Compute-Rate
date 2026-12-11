@@ -446,3 +446,13 @@ export function combine(lists: Rung[][]): Rung[] {
     };
   });
 }
+
+/** `morse:testnet:acr-proof-of-print/prints/14` → `prints/14`: the collection
+ *  and entry number a reader can find in Morse. The full reference stays the
+ *  link's title. Empty (not read yet, or its log page did not load) is "…". */
+export function morseShort(ref: string | undefined | null): string {
+  if (!ref) return "…";
+  const path = ref.split(":").pop() ?? ref;
+  const parts = path.split("/");
+  return parts.length >= 2 ? parts.slice(-2).join("/") : path;
+}
