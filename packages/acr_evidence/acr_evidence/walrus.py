@@ -165,13 +165,21 @@ def fetch_blob(blob_id: str, aggregators: list[str], timeout_s: float = 60.0) ->
 
 
 def sui_balances(address: str, url: str = SUI_GRAPHQL_TESTNET, timeout_s: float = 20.0) -> dict | None:
-    """``{"SUI": float, "WAL": float}`` for ``address``, or None when unreadable.
+    """``{"SUI": float, "WAL": float, "SUI_address": float, "WAL_address": float}``
+    for ``address``, or None when unreadable.
+
+    ``SUI`` and ``WAL`` count COIN OBJECTS only, because that is all the walrus
+    CLI under Morse can pay with. The Sui faucet now credits an ADDRESS BALANCE
+    (a top-up on 2026-12-11 landed 0.995 SUI there beside 0.216 in coins), and
+    a floor read off the total would let uploads run on money the CLI cannot
+    spend. The address balance is reported beside it, never added in.
 
     None means "could not tell", and callers must not read it as empty: pausing
     uploads because an RPC blinked would be the worse failure.
     """
     q = {"query": "query($a: SuiAddress!){ address(address:$a){ balances{ nodes{ "
-                  "coinType{ repr } totalBalance } } } }", "variables": {"a": address}}
+                  "coinType{ repr } totalBalance coinBalance addressBalance } } } }",
+         "variables": {"a": address}}
     try:
         req = urllib.request.Request(url, data=json.dumps(q).encode(),
                                      headers={"content-type": "application/json",
@@ -181,12 +189,22 @@ def sui_balances(address: str, url: str = SUI_GRAPHQL_TESTNET, timeout_s: float 
         nodes = data["data"]["address"]["balances"]["nodes"] if data["data"]["address"] else []
     except Exception:  # noqa: BLE001
         return None
-    out = {"SUI": 0.0, "WAL": 0.0}
+    return balances_from_nodes(nodes)
+
+
+def balances_from_nodes(nodes: list[dict]) -> dict:
+    """Split GraphQL balance nodes into spendable coins and address balance.
+
+    A node without ``coinBalance`` (an older schema) counts its total as coins,
+    which is what every balance was before address balances existed."""
+    out = {"SUI": 0.0, "WAL": 0.0, "SUI_address": 0.0, "WAL_address": 0.0}
     for n in nodes:
         repr_ = n["coinType"]["repr"]
-        amt = int(n["totalBalance"]) / 1e9
-        if repr_.endswith("::sui::SUI"):
-            out["SUI"] += amt
-        elif repr_.endswith(WAL_COIN_SUFFIX):
-            out["WAL"] += amt
+        coins = n.get("coinBalance")
+        coins = int(n["totalBalance"] if coins is None else coins) / 1e9
+        addr = int(n.get("addressBalance") or 0) / 1e9
+        key = "SUI" if repr_.endswith("::sui::SUI") else "WAL" if repr_.endswith(WAL_COIN_SUFFIX) else None
+        if key:
+            out[key] += coins
+            out[key + "_address"] += addr
     return out

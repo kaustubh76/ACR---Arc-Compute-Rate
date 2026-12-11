@@ -333,3 +333,24 @@ def test_a_decision_whose_receipt_is_gone_confirms_by_its_block(tmp_path):
     b = json.loads(found[0].read_text())
     assert b["spent"]["block"] == 123 and b["canonical"] == '{"a":1}'
     assert b["provenance"] == "backfilled from the archive"
+
+
+def test_an_address_balance_is_not_money_the_cli_can_spend():
+    """The Sui faucet credits an address balance; the walrus CLI pays only from
+    coin objects. These are the nodes GraphQL returned on 2026-12-11 after a
+    top-up: 1.21 SUI in total, 0.216 of it in coins."""
+    from acr_evidence.walrus import balances_from_nodes
+
+    wal = "0x8270feb7375eee355e64fdb69c50abb6b5f9393a722883c1cf45f8e26048810a::wal::WAL"
+    b = balances_from_nodes([
+        {"coinType": {"repr": "0x" + "0" * 63 + "2::sui::SUI"}, "totalBalance": "1211246604",
+         "coinBalance": "215908606", "addressBalance": "995337998"},
+        {"coinType": {"repr": wal}, "totalBalance": "343046191", "coinBalance": "343046191",
+         "addressBalance": "0"},
+    ])
+    assert b["SUI"] == pytest.approx(0.215908606)
+    assert b["SUI_address"] == pytest.approx(0.995337998)
+    assert b["WAL"] == pytest.approx(0.343046191)
+    # An older schema with no split counts the total as coins, as before.
+    old = balances_from_nodes([{"coinType": {"repr": wal}, "totalBalance": "5000000000"}])
+    assert old["WAL"] == 5.0 and old["WAL_address"] == 0.0

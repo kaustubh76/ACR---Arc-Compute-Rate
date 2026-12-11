@@ -50,6 +50,11 @@ def funds(priv: dict, rpc: str) -> dict:
     b = sui_balances(sui_addr) if sui_addr else None
     out["sui"] = None if b is None else round(b.get("SUI", 0.0), 6)
     out["wal"] = None if b is None else round(b.get("WAL", 0.0), 6)
+    if b is not None and (b.get("SUI_address") or b.get("WAL_address")):
+        # Not counted in the runway: the CLI pays from coin objects only. Turn it
+        # into a coin with a self-transfer (see docs/PROOF_OF_PRINT.md) to use it.
+        out["address_balance_unspendable"] = {"SUI": round(b.get("SUI_address", 0.0), 6),
+                                              "WAL": round(b.get("WAL_address", 0.0), 6)}
     try:
         from acr_evidence import chain as ch
 
