@@ -32,7 +32,16 @@ services:
       # services/index_api/index_api/floatgate.py, so /float/* returned a bare
       # 404 and the gate could not run no matter how it was configured.
       # Rollback: 2026-10-16-0632 (the humans chore, #75).
-      url: docker.io/kaushtubh02/acr-api:2026-11-07-0208
+      #
+      # 2026-12-11-1058 is THE SAME CODE (3af882c: services/, packages/ and
+      # the Dockerfile are identical to the 11-07 image's source) with today's
+      # anchors/. The image bakes the market basket in, and the 11-05 basket
+      # had aged to 35.7 days against /par's 30, so /par priced strangers'
+      # bills against the FLEET. Preflights clean (19 decisions, 132 receipts,
+      # 0 missing), route drift 57/57/57, /float/checkpoints still "ok", and
+      # `make anchors-live` reads 0.0d old, priced against 'market'.
+      # Rollback: 2026-11-07-0208.
+      url: docker.io/kaushtubh02/acr-api:2026-12-11-1058
     healthCheckPath: /health
     envVars:
       # --- Arc + the deployed contracts -----------------------------------
@@ -706,7 +715,17 @@ services:
       # serves mainnet `/operator/*` to the terminal, so it is what makes the
       # mainnet PolicyWallet visible. Preflights were clean, the route set is the
       # same 53 the repo builds, and RSS was 387 MiB. Rollback: 2026-10-14-1339.
-      url: docker.io/kaushtubh02/acr-api:2026-10-16-1609
+      #
+      # 2026-12-11-1049 is THE SAME CODE (71a3995) with today's anchors/. The
+      # image bakes the market basket in, and the 10-06 basket had aged to 66
+      # days against /par's 30, so this host priced every stranger's bill
+      # against the FLEET and the hosted MCP's check_spend answered NO_QUOTES.
+      # Built from a worktree at 71a3995 with anchors/ from 6f2ebb3, not from a
+      # newer commit, so nothing but the data changed. Preflights clean (19
+      # decisions, 120 receipts, 0 missing), route drift 53/53/53, and
+      # `make anchors-live` reads 0.0d old, priced against 'market'.
+      # Rollback: 2026-10-16-1609.
+      url: docker.io/kaushtubh02/acr-api:2026-12-11-1049
     healthCheckPath: /health
     envVars:
       # --- the chain, and the addresses the block above leaves empty ---------
