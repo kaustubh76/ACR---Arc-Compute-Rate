@@ -18,9 +18,9 @@ scale-invariant — measured, by re-anchoring ACR-INF 667x and watching
 
 | index | reference | market anchor | gap | rows | spread | as of |
 |---|---|---|---|---|---|---|
-| `ACR-INF` | 0.5 $/1k tokens | 0.0004 | **1250x** | 5/10 | 2.7x | 2026-10-06 |
-| `ACR-GPU` | 0.011 $/GPU-sec | 0.000552778 | **20x** | 4/4 | 3.4x | 2026-10-06 |
-| `ACR-DATA` | 0.002 $/MB | 9e-05 | **22x** | 3/3 | 1.4x | 2026-10-06 |
+| `ACR-INF` | 0.5 $/1k tokens | 0.0004625 | **1081x** | 5/10 | 2.7x | 2026-12-11 |
+| `ACR-GPU` | 0.011 $/GPU-sec | 0.000552778 | **20x** | 4/4 | 3.9x | 2026-12-11 |
+| `ACR-DATA` | 0.002 $/MB | 9e-05 | **22x** | 3/3 | 1.3x | 2026-12-11 |
 
 ## Why the gap is not one number
 
@@ -40,8 +40,8 @@ ACR-INF estimates the constant-quality price of a MID-class seller at 250ms (acr
 |---|---|---|
 | GPT-4o mini | 0.0002625 | [data[id=openai/gpt-4o-mini].pricing](https://openrouter.ai/api/v1/models) |
 | GPT-4.1 mini | 0.0007 | [data[id=openai/gpt-4.1-mini].pricing](https://openrouter.ai/api/v1/models) |
-| Llama 3.1 70B | 0.0004 | [data[id=meta-llama/llama-3.1-70b-instruct].pricing](https://openrouter.ai/api/v1/models) |
-| DeepSeek Chat | 0.000450225 | [data[id=deepseek/deepseek-chat].pricing](https://openrouter.ai/api/v1/models) |
+| Llama 3.1 70B | 0.00072 | [data[id=meta-llama/llama-3.1-70b-instruct].pricing](https://openrouter.ai/api/v1/models) |
+| DeepSeek Chat | 0.0004625 | [data[id=deepseek/deepseek-chat].pricing](https://openrouter.ai/api/v1/models) |
 | Qwen 2.5 72B | 0.00037 | [data[id=qwen/qwen-2.5-72b-instruct].pricing](https://openrouter.ai/api/v1/models) |
 
 Requested but absent on this date: `anthropic/claude-3-haiku`, `anthropic/claude-3.5-haiku`, `google/gemini-flash-1.5`, `google/gemini-2.0-flash-001`, `mistralai/mistral-small`. A basket that shrinks silently re-medians a different population.
@@ -52,10 +52,10 @@ No GPU cloud publishes a clean unauthenticated price JSON, so these rows are cur
 
 | row | price | source |
 |---|---|---|
-| RunPod H100 PCIe (community) | 0.000552778 | [H100 PCIe $1.99/hr](https://www.runpod.io/pricing) |
-| Lambda H100 SXM on-demand | 0.00110833 | [H100 SXM $3.99/GPU-hour](https://lambda.ai/service/gpu-cloud) |
-| RunPod A100 PCIe | 0.000330556 | [A100 PCIe $1.19/hr](https://www.runpod.io/pricing) |
-| Lambda A100 40GB on-demand | 0.000552778 | [A100 40GB $1.99/hr](https://lambda.ai/service/gpu-cloud) |
+| RunPod H100 PCIe (community) | 0.000552778 | [H100 PCIe $1.99/hr, Community Cloud (the page's structured data; its prose quotes Secure Cloud at $2.89)](https://www.runpod.io/pricing) |
+| Lambda H100 SXM on-demand | 0.001275 | [NVIDIA HGX H100 80 GB $4.59 PRICE/GPU/HR, the lowest H100 SXM row (was $3.99 to 2026-11-05)](https://lambda.com/service/gpu-cloud) |
+| RunPod A100 PCIe | 0.000330556 | [A100 PCIe $1.19/hr, Community Cloud (the page's structured data; its prose quotes Secure Cloud at $2.09)](https://www.runpod.io/pricing) |
+| Lambda A100 40GB on-demand | 0.000552778 | [NVIDIA HGX A100 40 GB $1.99 PRICE/GPU/HR](https://lambda.com/service/gpu-cloud) |
 
 ### ACR-DATA — $/MB
 
@@ -63,7 +63,7 @@ Metered egress from the three hyperscalers, at first-tier public list price. Clo
 
 | row | price | source |
 |---|---|---|
-| AWS data transfer out, first 10TB | 9e-05 | [$0.09/GB, us-east-1, first 10 TB/month](https://aws.amazon.com/ec2/pricing/on-demand/) |
-| Google Cloud internet egress | 0.00012 | [$0.12/GB, worldwide excl. China/Australia, first TB](https://cloud.google.com/vpc/network-pricing) |
-| Azure bandwidth outbound | 8.7e-05 | [$0.087/GB, first 10 TB/month](https://azure.microsoft.com/en-us/pricing/details/bandwidth/) |
+| AWS data transfer out, first 10TB | 9e-05 | [$0.090 per GB - first 10 TB / month data transfer out beyond the global free tier (US East (N. Virginia) to External; the HTML page renders this table client-side, the price list API carries it)](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSDataTransfer/current/us-east-1/index.json) |
+| Google Cloud internet egress | 0.00011176 | [1 gibibyte to 1,024 gibibyte $0.12 / 1 gibibyte, Premium Tier data transfer out to North America, Europe and Asia; billed per GiB, so $0.12 / 1.073741824 = $0.11176 per decimal GB](https://cloud.google.com/vpc/network-pricing) |
+| Azure bandwidth outbound | 8.7e-05 | [Next 10 TB/Month, From North America, Europe to any destination: $0.087 per GB (Premium Global Network; first 100 GB free)](https://azure.microsoft.com/en-us/pricing/details/bandwidth/) |
 

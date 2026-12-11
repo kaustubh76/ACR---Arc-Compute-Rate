@@ -15,11 +15,11 @@
   },
   "rows": [
     { "id": "aws/egress-first-tier", "label": "AWS data transfer out, first 10TB", "usd_per_gb": 0.09,
-      "url": "https://aws.amazon.com/ec2/pricing/on-demand/", "quoted": "$0.09/GB, us-east-1, first 10 TB/month" },
-    { "id": "gcp/egress-first-tier", "label": "Google Cloud internet egress", "usd_per_gb": 0.12,
-      "url": "https://cloud.google.com/vpc/network-pricing", "quoted": "$0.12/GB, worldwide excl. China/Australia, first TB" },
+      "url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSDataTransfer/current/us-east-1/index.json", "quoted": "$0.090 per GB - first 10 TB / month data transfer out beyond the global free tier (US East (N. Virginia) to External; the HTML page renders this table client-side, the price list API carries it)" },
+    { "id": "gcp/egress-first-tier", "label": "Google Cloud internet egress", "usd_per_gb": 0.11176,
+      "url": "https://cloud.google.com/vpc/network-pricing", "quoted": "1 gibibyte to 1,024 gibibyte $0.12 / 1 gibibyte, Premium Tier data transfer out to North America, Europe and Asia; billed per GiB, so $0.12 / 1.073741824 = $0.11176 per decimal GB" },
     { "id": "azure/egress-first-tier", "label": "Azure bandwidth outbound", "usd_per_gb": 0.087,
-      "url": "https://azure.microsoft.com/en-us/pricing/details/bandwidth/", "quoted": "$0.087/GB, first 10 TB/month" }
+      "url": "https://azure.microsoft.com/en-us/pricing/details/bandwidth/", "quoted": "Next 10 TB/Month, From North America, Europe to any destination: $0.087 per GB (Premium Global Network; first 100 GB free)" }
   ],
   "excluded": [
     { "id": "cloudflare/r2", "label": "Cloudflare R2", "usd_per_gb": 0.0,

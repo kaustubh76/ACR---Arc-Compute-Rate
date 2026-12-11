@@ -15,12 +15,12 @@
   },
   "rows": [
     { "id": "runpod/h100-pcie", "label": "RunPod H100 PCIe (community)", "usd_per_gpu_hour": 1.99,
-      "url": "https://www.runpod.io/pricing", "quoted": "H100 PCIe $1.99/hr" },
-    { "id": "lambda/h100-sxm", "label": "Lambda H100 SXM on-demand", "usd_per_gpu_hour": 3.99,
-      "url": "https://lambda.ai/service/gpu-cloud", "quoted": "H100 SXM $3.99/GPU-hour" },
+      "url": "https://www.runpod.io/pricing", "quoted": "H100 PCIe $1.99/hr, Community Cloud (the page's structured data; its prose quotes Secure Cloud at $2.89)" },
+    { "id": "lambda/h100-sxm", "label": "Lambda H100 SXM on-demand", "usd_per_gpu_hour": 4.59,
+      "url": "https://lambda.com/service/gpu-cloud", "quoted": "NVIDIA HGX H100 80 GB $4.59 PRICE/GPU/HR, the lowest H100 SXM row (was $3.99 to 2026-11-05)" },
     { "id": "runpod/a100-pcie", "label": "RunPod A100 PCIe", "usd_per_gpu_hour": 1.19,
-      "url": "https://www.runpod.io/pricing", "quoted": "A100 PCIe $1.19/hr" },
+      "url": "https://www.runpod.io/pricing", "quoted": "A100 PCIe $1.19/hr, Community Cloud (the page's structured data; its prose quotes Secure Cloud at $2.09)" },
     { "id": "lambda/a100-40gb", "label": "Lambda A100 40GB on-demand", "usd_per_gpu_hour": 1.99,
-      "url": "https://lambda.ai/service/gpu-cloud", "quoted": "A100 40GB $1.99/hr" }
+      "url": "https://lambda.com/service/gpu-cloud", "quoted": "NVIDIA HGX A100 40 GB $1.99 PRICE/GPU/HR" }
   ]
 }
