@@ -9,6 +9,7 @@ longer checks them.
 |---|---|---|
 | [`arc-circle-2026/`](arc-circle-2026/) | Arc × Circle Agentic Economy, August 2026 — the pitch deck, brief, judge-facing status and demo script | tag `v1.0-submission` |
 | [`ethonline-2026/`](ethonline-2026/) | ETHGlobal ETHOnline 2026, Continuity track — Machine TCA, the continuity diff, sponsor feedback | tag `ethonline-2026` |
+| [`arc-walrus-2026/`](arc-walrus-2026/) | Arc × Walrus, December 2026: Proof-of-Print submission text and the demo recording script | branch `proof/walrus-evidence` |
 | [`accelerator/`](accelerator/) | the accelerator application and plan | — |
 | [`canvases/`](canvases/) | superseded architecture canvases; the live one is [`../acr_architecture.excalidraw`](../acr_architecture.excalidraw) | — |
 

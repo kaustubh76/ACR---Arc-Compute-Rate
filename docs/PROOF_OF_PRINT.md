@@ -61,6 +61,12 @@ Python verifier's, one for one.
 
 ### On the command line
 
+`all` reads the ledger and the oracle's histories in bulk through Multicall3 and
+fetches the blobs a few at a time, so most of its time is the estimator re-run,
+about 2 s per fixing. Measured on 2026-12-11: 17 fixings and 7 payments in 42 s;
+`all --sample 2` in 19 s; `print --latest --tamper` in 16 s. (Before the bulk
+reads, the same 16 fixings took 308 s, almost all of it RPC round trips.)
+
 `all` walks every subject the `EvidenceLedger` holds, fetches each Walrus blob
 once, and requires each bundle to account for every subject the ledger points
 at it before re-running the checks below on every print and every payment. A
